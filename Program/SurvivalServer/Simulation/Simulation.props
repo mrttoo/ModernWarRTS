@@ -1,0 +1,13 @@
+<Project>
+  <!-- Link the exact fixed-tick rules and wire format used by the game. No
+       Unity install, assets or engine assemblies are needed on the server. -->
+  <PropertyGroup>
+    <DefineConstants>$(DefineConstants);SURVIVAL_SERVER</DefineConstants>
+    <CoastSource>$(MSBuildThisFileDirectory)../../ModernWarRTS/Assets/Coast</CoastSource>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(CoastSource)/Core/BattleClock.cs;$(CoastSource)/Core/Rules.cs;$(CoastSource)/Core/TheaterOperation.cs" />
+    <Compile Include="$(CoastSource)/Core/Strategy*.cs;$(CoastSource)/Core/Survival*.cs" Exclude="$(CoastSource)/Core/*Tests.cs" />
+    <Compile Include="$(CoastSource)/Network/SurvivalLan.cs;$(CoastSource)/Network/SurvivalLink.cs;$(CoastSource)/Network/SurvivalOrders.cs;$(CoastSource)/Network/SurvivalDedicated.cs" />
+  </ItemGroup>
+</Project>

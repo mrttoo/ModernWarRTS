@@ -1,0 +1,47 @@
+/Program/GameServer/.vs
+/Program/GameDevAgent/__pycache__
+/Program/GameDevAgent/artifacts
+Program/StarfleetShooter/Assets/Plugins/Android/RuStoreSDKSettings.androidlib.meta
+Program/StarfleetShooter/Assets/Plugins/Android/RuStoreSDKSettings.androidlib/AndroidManifest.xml
+Program/StarfleetShooter/Assets/Plugins/Android/RuStoreSDKSettings.androidlib/project.properties
+Program/StarfleetShooter/Assets/Plugins/Android/RuStoreSDKSettings.androidlib/res/values/values.xml
+/Program/Screenshots
+/Program/StarfleetShooter/Assets/RustoreSDK
+Program/StarfleetShooter/Assets/Scripts/RuStoreIntegration/Editor/VkidDependencies.xml
+Program/StarfleetShooter/Assets/Scripts/RuStoreIntegration/Editor/VkidDependencies.xml.meta
+/Program/StarfleetShooter/ServerData
+/Program/CinematicVideo
+/Program/Markdown/CinematicVideo1_assets
+/Program/tmp
+/Program/.codex-cli-temp
+/Program/.codex_tmp
+
+# Resources 에서 뺀 선체 프리팹(플랫폼별 세트로 대체) - 되돌릴 때만 쓰는 사본
+/Program/_RemovedResourcesHulls/
+/Program/StarfleetCommander3D/Assets/FacebookSDK
+Program/StarfleetCommander3D/Assets/FacebookSDK.meta
+/Program/StarfleetCommander3D/Assets/GeneratedLocalRepo
+/Program/StarfleetCommander3D/Assets/GeneratedLocalRepo
+/Program/StarfleetCommander3D/Assets/GoogleMobileAds
+/Program/StarfleetCommander3D/Assets/OneStoreCorpPlugins
+Program/StarfleetCommander3D/Assets/OneStoreCorpPlugins.meta
+/Program/StarfleetCommander3D/ServerData
+/Program/Tools
+/Program/GameServer/RUServer/gameserver_publish_tmp
+/Art/PlayerBase3DModel
+/Temp
+
+# Local app signing keys
+*.keystore
+*.jks
+/Program/GameServer/.env
+/Program/GameServer/secrets/
+/Program/GameServer/backups/
+
+# Recreated from the authored font by IdleWebFontBuildTools before every Web build.
+/Program/MoonwoodIdleRPG/Assets/ContentLibrary/WebMainFont.asset
+/Program/MoonwoodIdleRPG/Assets/ContentLibrary/WebMainFont.asset.meta
+/Program/MoonwoodIdleRPG/Assets/ContentLibrary/WebSupplementFont.asset
+/Program/MoonwoodIdleRPG/Assets/ContentLibrary/WebSupplementFont.asset.meta
+/Art/SteamRelease
+/Builds

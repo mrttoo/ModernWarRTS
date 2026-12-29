@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NuGetAudit>false</NuGetAudit>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <DefaultItemExcludes>$(DefaultItemExcludes);data/**;publish/**</DefaultItemExcludes>
+  </PropertyGroup>
+  <Import Project="Simulation/Simulation.props" />
+  <ItemGroup>
+    <Compile Include="$(CoastSource)/Network/RankWire.cs" />
+  </ItemGroup>
+</Project>

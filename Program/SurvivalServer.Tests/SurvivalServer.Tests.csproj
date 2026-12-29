@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="Model/**/*.cs" />
+    <ProjectReference Include="Model/SurvivalModel.csproj" />
+    <Compile Include="../ModernWarRTS/Assets/Coast/Network/*.cs"
+             Exclude="../ModernWarRTS/Assets/Coast/Network/*Tests.cs" />
+  </ItemGroup>
+</Project>

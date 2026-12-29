@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+  <!-- Use the shared simulation without Unity. The parent project compiles
+       the normal client transport and protocol in a separate assembly. -->
+  <Import Project="../../SurvivalServer/Simulation/Simulation.props" />
+  <ItemGroup>
+    <Compile Remove="$(CoastSource)/Network/*.cs" />
+    <InternalsVisibleTo Include="SurvivalServer.Tests" />
+  </ItemGroup>
+</Project>

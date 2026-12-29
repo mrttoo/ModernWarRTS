@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1440" height="960" viewBox="0 0 1440 960">
+  <title>Coast / Kestrel — forward command beacon</title>
+  <desc>Isometric polyart study. A tracking reflector on a parked crawler, a split-tail signal pennant, and two staggered sandbag courses. Cyan and red identification variants.</desc>
+  <defs>
+    <pattern id="grid" width="80" height="40" patternUnits="userSpaceOnUse">
+      <path d="M0 0L80 40M0 40L80 0" stroke="#d9dcd5" fill="none"/>
+    </pattern>
+    <g id="wheel">
+      <path fill="#46516b" d="M-32 -13L-14 -32H14L32 -13V13L14 32H-14L-32 13Z"/>
+      <path fill="#8793ab" d="M-32 -13L-14 -32H14L32 -13L13 0H-15Z"/>
+      <path fill="#14203b" d="M-21 -9L-9 -21H9L21 -9V9L9 21H-9L-21 9Z"/>
+      <path fill="#ded4ba" d="M-10 -5L0 -11L10 -5V5L0 11L-10 5Z"/>
+    </g>
+    <g id="track">
+      <path fill="#34394c" d="M0 -42L28 -97H265L290 -70V-31L260 0H30Z"/>
+      <path fill="#161a27" d="M7 -40L32 -86H258L281 -65V-35L256 -9H34Z"/>
+      <use xlink:href="#wheel" x="53" y="-47"/><use xlink:href="#wheel" x="115" y="-47"/>
+      <use xlink:href="#wheel" x="177" y="-47"/><use xlink:href="#wheel" x="239" y="-47"/>
+      <path stroke="#606980" stroke-width="8" stroke-dasharray="16 8" d="M32 -4H261M32 -92H263"/>
+    </g>
+    <g id="bag">
+      <path fill="#977353" d="M0 0L17 -14H94L113 0L110 26L94 34H16L1 23Z"/>
+      <path fill="#c19b6c" d="M0 0L18 7H91L113 0L105 22L90 28H19L6 20Z"/>
+      <path fill="#e5be83" d="M0 0L23 -21H88L113 0L91 10H19Z"/>
+      <path fill="#f8dba6" d="M0 0L23 -21H88L34 -3L19 10Z"/>
+      <path fill="#b28b60" d="M19 10L40 14L12 14L6 20ZM90 28L88 12L105 22Z"/>
+    </g>
+    <g id="bags">
+      <use xlink:href="#bag"/><use xlink:href="#bag" x="111"/><use xlink:href="#bag" x="222"/>
+      <use xlink:href="#bag" x="55" y="-34"/><use xlink:href="#bag" x="166" y="-34"/>
+    </g>
+    <g id="beacon">
+      <path fill="#ccd1cc" d="M72 597L425 426L831 602L447 794Z"/>
+      <path fill="#aeb9b9" d="M95 614L422 462L759 608L455 757Z"/>
+      <use xlink:href="#track" transform="translate(163 602) skewY(-26.565)"/>
+      <path fill="#14203b" d="M159 501L482 646L462 719L159 583Z"/>
+      <use xlink:href="#track" transform="translate(417 721) skewY(-26.565)"/>
+      <path fill="#46516b" d="M140 457L421 590L421 651L140 517Z"/>
+      <path fill="#14203b" d="M421 590L721 440V500L421 651Z"/>
+      <path fill="currentColor" d="M140 489L421 623L721 473V488L421 638L140 504Z"/>
+      <path fill="#fff2d4" d="M140 457L429 313L721 440L421 590Z"/>
+      <path fill="#ded4ba" d="M181 440L431 330L683 439L420 569Z"/>
+      <path fill="#8793ab" d="M225 411L442 503L441 562L204 454Z"/>
+      <path fill="#46516b" d="M442 503L641 405L663 447L441 562Z"/>
+      <path fill="#fffdf0" d="M225 411L423 317L641 405L442 503Z"/>
+      <path fill="#14203b" d="M475 499L604 436V464L475 527Z"/>
+      <path stroke="currentColor" stroke-width="13" d="M487 508L592 457"/>
+      <path stroke="#14203b" stroke-width="9" d="M287 454L392 500M287 469L392 515"/>
+      <path fill="#14203b" d="M197 452V355L234 339L266 353V451L232 468Z"/>
+      <path fill="#46516b" d="M197 355L232 370V468L197 452Z"/>
+      <path fill="#8793ab" d="M197 355L232 338L266 353L232 370Z"/>
+      <path stroke="#14203b" stroke-width="15" d="M232 358V40"/>
+      <path stroke="#8793ab" stroke-width="4" d="M228 358V40"/>
+      <path fill="currentColor" d="M226 59L144 41L35 64L78 93L28 145L147 132L226 159Z"/>
+      <path fill="#14203b" opacity=".28" d="M144 41L147 132L226 159ZM35 64L78 93L147 132Z"/>
+      <path fill="#fffdf0" d="M176 67L135 85L175 115L175 99L155 86L176 81Z"/>
+      <path stroke="#ffb80d" stroke-width="20" d="M232 43V29M232 175V162"/>
+      <path fill="#14203b" d="M317 396L351 330H543L579 396L505 446H389Z"/>
+      <path fill="#46516b" d="M317 396L351 330L395 343L389 446Z"/>
+      <path fill="currentColor" d="M325 380L390 419H505L570 380L576 391L505 433H390L320 391Z"/>
+      <path fill="#8793ab" d="M347 336L396 302H498L548 336L499 372H395Z"/>
+      <path fill="#14203b" d="M385 335V237H511V335L477 354H417Z"/>
+      <path fill="#46516b" d="M385 335V237H417V354Z"/>
+      <g transform="translate(479 215) rotate(-23)">
+        <path fill="#46516b" d="M-187 0L-145 111L-68 143H42L148 98L187 0Z"/>
+        <path fill="#8793ab" d="M-187 0L-145 111L-68 143L-89 27Z"/>
+        <path fill="#ded4ba" d="M-187 0L-172 -49L-132 -93L-71 -120H71L132 -93L172 -49L187 0L172 49L132 93L71 120L0 130L-71 120L-132 93L-172 49Z"/>
+        <path fill="currentColor" d="M-187 0L-172 -50L-132 -96L-71 -124L0 -134L71 -124L132 -96L172 -50L187 0L172 44L132 85L71 113L0 123L-71 113L-132 85L-172 44Z"/>
+        <path fill="#fff2d4" d="M-171 0L-158 -45L-120 -85L-65 -111L0 -120L65 -111L120 -85L158 -45L171 0L158 38L120 74L65 99L0 109L-65 99L-120 74L-158 38Z"/>
+        <path fill="#aab3bf" d="M-171 0L-158 -45L-120 -85L-65 -111L0 -120L65 -111L120 -85L-16 33Z"/>
+        <path fill="#8793ab" d="M-120 -85L-65 -111L-16 33L-158 -45Z"/>
+        <path fill="#c7ced0" d="M0 -120L65 -111L-16 33L-171 0L-158 38L-120 74L-16 33Z"/>
+        <path fill="#ded4ba" d="M120 -85L158 -45L171 0L-16 33L65 99L0 109L-65 99L-16 33Z"/>
+        <path fill="#fffdf0" d="M158 38L120 74L65 99L-16 33Z"/>
+        <path fill="none" stroke="#46516b" stroke-width="8" d="M-133 4L72 -67L113 43"/>
+        <path stroke="#14203b" stroke-width="24" d="M-16 33L72 -67"/>
+        <path stroke="#8793ab" stroke-width="9" d="M-21 27L67 -73"/>
+        <path fill="#14203b" d="M47 -80L71 -95L97 -82L103 -59L81 -42L55 -52Z"/>
+        <path fill="#ffb80d" d="M60 -80L76 -91L97 -82L100 -64L82 -54L64 -62Z"/>
+        <path fill="#fffdf0" d="M60 -80L76 -91L97 -82L79 -72Z"/>
+      </g>
+      <use xlink:href="#bags" transform="translate(94 592) skewY(26.565)"/>
+      <use xlink:href="#bags" transform="translate(619 670) skewY(-26.565) scale(.55 .92)"/>
+    </g>
+  </defs>
+  <path fill="#f4f3eb" d="M0 0H1440V960H0Z"/>
+  <path fill="url(#grid)" d="M40 113H902V925H40Z"/>
+  <path fill="#14203b" d="M40 34H99V93H40Z"/>
+  <path fill="#19edff" d="M50 74L69 43L89 74L69 64Z"/>
+  <g font-family="Segoe UI, sans-serif" fill="#14203b">
+    <text x="123" y="76" font-size="38" font-weight="700" letter-spacing="5">KESTREL</text>
+    <text x="389" y="74" font-size="20" letter-spacing="3">FORWARD COMMAND BEACON</text>
+    <text x="1396" y="72" font-size="17" text-anchor="end" letter-spacing="4">COAST   /   WAR BASE</text>
+    <use xlink:href="#beacon" x="42" y="130" color="#19edff"/>
+    <use xlink:href="#beacon" transform="translate(970 119) scale(.49)" color="#ff4036"/>
+    <path fill="none" stroke="#839298" d="M40 113H1400M928 113V925M960 546H1400M960 720H1400"/>
+    <g font-size="17" font-weight="700" letter-spacing="2">
+      <text x="65" y="897">FRIENDLY  /  DEPLOYED</text>
+      <text x="965" y="530">HOSTILE  /  COLOR SWAP</text>
+      <text x="965" y="591">FIELD PROFILE</text>
+      <text x="965" y="764">MATERIAL KEYS</text>
+    </g>
+    <g font-size="20">
+      <text x="965" y="630">Tracking dish on crawler chassis</text>
+      <text x="965" y="661">Split pennant • staggered sandbags</text>
+      <text x="965" y="692">1.00 × 1.00 footprint  /  1.20 high</text>
+    </g>
+    <path fill="#19edff" d="M965 793H1027V871H965Z"/><path fill="#ff4036" d="M1039 793H1101V871H1039Z"/>
+    <path fill="#14203b" d="M1113 793H1175V871H1113Z"/><path fill="#8793ab" d="M1187 793H1249V871H1187Z"/>
+    <path fill="#fff2d4" d="M1261 793H1323V871H1261Z"/><path fill="#e5be83" d="M1335 793H1397V871H1335Z"/>
+    <g font-family="Consolas, monospace" font-size="15" y="0">
+      <text x="965" y="897">19EDFF</text><text x="1039" y="897">FF4036</text><text x="1113" y="897">14203B</text>
+      <text x="1187" y="897">8793AB</text><text x="1261" y="897">FFF2D4</text><text x="1335" y="897">E5BE83</text>
+    </g>
+  </g>
+</svg>

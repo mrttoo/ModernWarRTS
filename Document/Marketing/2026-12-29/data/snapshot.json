@@ -1,0 +1,39 @@
+{
+  "appid": 5672880,
+  "name": "Bunkoon",
+  "capturedKST": "2026-12-29 11:02–11:03",
+  "currentPlayers": 0,
+  "steamDB": {
+    "source": "https://steamdb.info/app/5672880/charts/",
+    "peak24h": 2,
+    "peakAllTime": 4,
+    "peakDate": "2026-12-24",
+    "followers": 12,
+    "reviewCount": 1
+  },
+  "steamStore": {
+    "source": "https://store.steampowered.com/app/5672880/Bunkoon/?l=koreana",
+    "reviews": 2,
+    "curators": 1,
+    "interfaceLanguages": 12,
+    "screenshots": 8,
+    "trailers": 1,
+    "dlc": 5
+  },
+  "community": {
+    "source": "https://steamcommunity.com/app/5672880/reviews/?browsefilter=mostrecent&filterLanguage=all",
+    "reviews": [
+      {
+        "posted": "28 December",
+        "recommended": true,
+        "hoursOnRecord": 4.1
+      },
+      {
+        "posted": "28 December",
+        "recommended": true,
+        "hoursOnRecord": 7.6
+      }
+    ]
+  },
+  "steamNews": 0
+}

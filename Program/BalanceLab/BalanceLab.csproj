@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NuGetAudit>false</NuGetAudit>
+    <UnityModules>$(UnityEditorDir)/Data/Managed/UnityEngine</UnityModules>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../ModernWarRTS/Assets/Coast/Core/*.cs" />
+    <Compile Include="../ModernWarRTS/Assets/Coast/Network/*.cs" />
+    <Reference Include="UnityEngine.CoreModule" HintPath="$(UnityModules)/UnityEngine.CoreModule.dll" />
+    <Reference Include="UnityEngine.JSONSerializeModule" HintPath="$(UnityModules)/UnityEngine.JSONSerializeModule.dll" />
+  </ItemGroup>
+</Project>

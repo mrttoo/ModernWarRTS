@@ -1,0 +1,150 @@
+﻿Clip,Eleven v4 preset,English,Seconds
+RiflesSelect1,Grady,Rifles ready.,1.233
+RiflesSelect2,Grady,Squad standing by.,1.576
+RiflesSelect3,Grady,Boots on the ground.,1.338
+RiflesMove1,Grady,Moving out!,1.007
+RiflesMove2,Grady,On the double.,1.024
+RiflesAttack1,Grady,Taking the shot!,1.162
+RiflesAttack2,Grady,Engaging now!,1.231
+RiflesHold,Grady,Holding here.,1.031
+RiflesJoin,Grady,Forming up.,0.962
+ArmorSelect1,Knox,Armor ready.,1.067
+ArmorSelect2,Knox,Crew standing by.,1.499
+ArmorSelect3,Knox,Engines running.,1.4
+ArmorMove1,Knox,Rolling out.,1.271
+ArmorMove2,Knox,Tracks moving.,1.291
+ArmorAttack1,Knox,"Gunner, fire!",1.572
+ArmorAttack2,Knox,Target locked.,1.25
+ArmorHold,Knox,Holding position.,1.248
+ArmorJoin,Knox,Joining the column.,1.358
+AirSelect1,Raina,Flight ready.,1.047
+AirSelect2,Raina,"Go ahead, Control.",1.204
+AirSelect3,Raina,Eyes in the sky.,1.273
+AirMove1,Raina,Changing course.,1.221
+AirMove2,Raina,On my way.,0.93
+AirAttack1,Raina,Going in hot!,1.271
+AirAttack2,Raina,Target acquired.,1.388
+AirHold,Raina,Holding station.,1.198
+AirJoin,Raina,Joining formation.,1.353
+FleetSelect1,Desmond,Bridge here.,0.86
+FleetSelect2,Desmond,"Standing by, Captain.",1.96
+FleetSelect3,Desmond,All hands ready.,1.247
+FleetMove1,Desmond,Underway.,0.914
+FleetMove2,Desmond,Course plotted.,1.14
+FleetAttack1,Desmond,Open fire!,1.024
+FleetAttack2,Desmond,Engaging target.,1.528
+FleetHold,Desmond,Holding station.,1.103
+FleetJoin,Desmond,Closing ranks.,1.312
+BatterySelect1,Marcus,Battery ready.,1.101
+BatterySelect2,Marcus,Guns standing by.,1.554
+BatterySelect3,Marcus,Fire control here.,1.267
+BatteryMove1,Marcus,Repositioning.,1.046
+BatteryMove2,Marcus,On the move.,0.956
+BatteryAttack1,Marcus,Fire for effect!,1.528
+BatteryAttack2,Marcus,Sending rounds!,1.277
+BatteryHold,Marcus,Holding here.,0.991
+BatteryJoin,Marcus,Linking up.,0.885
+SupportSelect1,Helena,Support ready.,1.117
+SupportSelect2,Helena,Standing by.,1.141
+SupportSelect3,Helena,Support team here.,1.218
+SupportMove1,Helena,On our way.,0.853
+SupportMove2,Helena,Moving up.,0.889
+SupportAttack1,Helena,Assistance inbound.,1.481
+SupportAttack2,Helena,We've got you.,0.961
+SupportHold,Helena,Staying put.,1.196
+SupportJoin,Helena,Rendezvous confirmed.,1.599
+Patrol1,Reid,Patrol route set.,1.534
+Patrol2,Reid,Starting patrol.,1.257
+Escort1,Reid,We'll cover them.,1.111
+Escort2,Reid,Moving to escort.,1.556
+Halt1,Reid,All stop.,1.15
+Halt2,Reid,Halting now.,1.151
+Ambush,Reid,Going quiet.,1.242
+Reveal,Reid,Breaking cover.,1.19
+FreeFire,Reid,Weapons free.,1.245
+HoldFire,Reid,Hold fire.,1.053
+Waypoint,Reid,Waypoint added.,1.4
+Cancel,Reid,Order canceled.,1.521
+Advance1,Reid,Advancing on contact.,1.757
+Advance2,Reid,Sweep and clear.,1.803
+Base1,Vera,Base online.,1.361
+Base2,Vera,Command post here.,1.466
+Queue,Vera,Production queued.,1.421
+Received,Vera,Orders received.,1.419
+Upgrade,Vera,Upgrade complete.,1.447
+Rally,Vera,Rally point set.,1.469
+Route,Vera,Route updated.,1.42
+Clear,Vera,Route cleared.,1.278
+Ready1,Vera,Unit ready.,1.178
+Ready2,Vera,Reinforcements ready.,1.661
+CancelBuild,Vera,Production canceled.,1.686
+NeedInfantry,Vera,Send infantry to capture.,1.983
+Denied,Vera,Unable to comply.,1.63
+Orders,Vera,Standing by for orders.,1.843
+Brief01,Arthur,"Colonel, take the pier and the southern base before they can reinforce.",4.367
+Brief02,Arthur,Secure the cape and send a frigate into the bay.,3.246
+Brief03,Arthur,Keep fighters over the port and infantry behind the tanks.,4.011
+Brief04,Arthur,Split your forces to avoid their artillery.,2.903
+Brief05,Arthur,Break the northern blockade with two frigates.,2.911
+Brief06,Arthur,Use tank destroyers to stop their armor on the flats.,3.568
+Brief07,Arthur,Secure the southern supply road and keep your rockets back.,3.887
+Brief08,Arthur,Send the reinforcements south to retake the oasis.,3.51
+Brief09,Arthur,Take out their air defenses before sending in the gunships.,3.555
+Brief10,Arthur,Punch through with tanks and seize the pier with infantry.,3.837
+Brief11,Arthur,Keep air defense close to the tanks as they cross the snow.,3.84
+Brief12,Arthur,Escort the frigates through the northern ice channel.,2.871
+Brief13,Arthur,Use helicopters and infantry to draw out their tank destroyers.,4.261
+Brief14,Arthur,Spread out and close the gap on those rocket batteries.,3.476
+Brief15,Arthur,Clear the skies and turn the sea gate into a forward port.,3.992
+Brief16,Arthur,Send the frigates in first to deal with their air defense ships.,3.845
+Brief17,Arthur,Clear the air over the cape before moving in the tanks.,3.612
+Brief18,Arthur,Cover the southern advance with rocket fire across the bay.,3.498
+Brief19,Arthur,Lead with air defense ships and retake Pearl Harbor.,3.514
+Brief20,Arthur,"Colonel, secure the gate and capture all four enemy bases.",4.362
+DrillBase,Juno,Select a friendly base.,1.76
+DrillBindBase,Juno,Bind the base to a control group.,2.196
+DrillRecruit,Juno,Queue an infantry squad.,1.685
+DrillProduction,Juno,Run the battle until your infantry deploy.,2.718
+DrillBindUnit,Juno,Assign the squad to a different group.,2.27
+DrillRecallBase,Juno,Recall your base.,1.38
+DrillUpgrade,Juno,Upgrade the base.,1.33
+DrillRecallUnit,Juno,Select your infantry again.,1.894
+DrillMove,Juno,Send your squad to the marked base.,2.241
+DrillRun,Juno,Start the battle.,1.172
+DrillCapture,Juno,Keep infantry there until the base is yours.,3.019
+DrillTank,Juno,Select a tank.,1.291
+DrillAttackMove,Juno,Press A and click open ground.,2.598
+DrillQueue,Juno,Hold Shift and right click to add a waypoint.,3.123
+DrillRemove,Juno,Remove the waypoint you just added.,2.28
+DrillRally,Juno,Right click open ground to set a rally point.,3.047
+DrillRoute,Juno,Add a second waypoint.,1.695
+DrillUndo,Juno,Press Shift S to undo the last point.,3.199
+DrillReinforce,Juno,Queue infantry to test the route.,2.144
+DrillHold,Juno,Press H to hold position.,2.135
+DrillPatrol,Juno,Press P and click open ground to patrol.,3.444
+DrillExtend,Juno,Extend the patrol with a Shift click.,2.264
+DrillEscort,Juno,Right click friendly infantry to escort them.,2.831
+DrillShip,Juno,Select a friendly ship.,1.751
+DrillCamera,Juno,Press C for the ship camera.,1.95
+DrillOverview,Juno,Press C again for the overhead view.,2.611
+DrillSail,Juno,Right click open water to sail.,2.386
+DrillFinish,Juno,Exercise complete. You have command.,2.871
+BaseHit1,Delia,Our base is under attack!,1.922
+BaseHit2,Delia,They're hitting our base!,1.651
+UnderFire1,Delia,Troops under fire!,1.681
+UnderFire2,Delia,Our forces are taking fire!,1.975
+Secured1,Delia,Base secured.,1.239
+Secured2,Delia,We've taken the base.,1.487
+EnemyCapture,Delia,Enemy forces have taken a base.,2.296
+Lost,Delia,We've lost a base!,1.564
+Contact1,Delia,Enemy contact!,1.263
+Contact2,Delia,Hostiles spotted!,1.416
+Launch1,Delia,"All units, move out!",1.7
+Launch2,Delia,Operation underway.,1.713
+Training,Delia,Training exercise begins now.,2.422
+Survival,Delia,Last commander standing wins.,2.367
+Win1,Delia,Mission accomplished.,1.505
+Win2,Delia,Victory is ours!,2.005
+Loss1,Delia,Mission failed. Fall back.,2.332
+Loss2,Delia,We've lost the field.,1.514
+Check,Delia,Radio check. Loud and clear.,2.328

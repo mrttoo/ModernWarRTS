@@ -1,0 +1,177 @@
+{
+  "5672880": {
+    "success": true,
+    "data": {
+      "type": "game",
+      "name": "Bunkoon",
+      "steam_appid": 5672880,
+      "required_age": 0,
+      "is_free": true,
+      "dlc": [
+        5672910,
+        5672920,
+        5672930,
+        5675510,
+        5675520
+      ],
+      "detailed_description": "<h2 class=\"bb_tag\" >The road to the port</h2>A ridge blocks your tanks’ line of fire. Scout beyond it with a helicopter and let your artillery fire over the crest. Hide infantry in the woods, wait for the convoy to come within two hexes and spring the ambush.<h2 class=\"bb_tag\" >Hold the ground you take</h2>Every base earns its own funds. Spend them on reinforcements or upgrade through four tiers for stronger defenses and new units. Send a repair vehicle to a damaged base and keep a medic near your infantry. Only infantry can capture a base.<h2 class=\"bb_tag\" >Choose your front</h2><strong>Campaign</strong> — 20 operations with ten difficulty levels. In Training, face three AI commanders on the larger Survival map.<br><br><strong>Survival</strong> — Start with one port, 100 G and no troops. Use online matchmaking or invite friends for a battle with 2–4 players. Capture neutral bases and take the entire map. Sign in with the same in-game account to keep your rating and friends across PCs.<br><br><strong>Story Campaign</strong> — Escort convoys, rescue survivors, hold a position or capture a designated base. Missions 1–4 are free. Missions 5–300 require the World War Story Campaign DLC.",
+      "about_the_game": "<h2 class=\"bb_tag\" >The road to the port</h2>A ridge blocks your tanks’ line of fire. Scout beyond it with a helicopter and let your artillery fire over the crest. Hide infantry in the woods, wait for the convoy to come within two hexes and spring the ambush.<h2 class=\"bb_tag\" >Hold the ground you take</h2>Every base earns its own funds. Spend them on reinforcements or upgrade through four tiers for stronger defenses and new units. Send a repair vehicle to a damaged base and keep a medic near your infantry. Only infantry can capture a base.<h2 class=\"bb_tag\" >Choose your front</h2><strong>Campaign</strong> — 20 operations with ten difficulty levels. In Training, face three AI commanders on the larger Survival map.<br><br><strong>Survival</strong> — Start with one port, 100 G and no troops. Use online matchmaking or invite friends for a battle with 2–4 players. Capture neutral bases and take the entire map. Sign in with the same in-game account to keep your rating and friends across PCs.<br><br><strong>Story Campaign</strong> — Escort convoys, rescue survivors, hold a position or capture a designated base. Missions 1–4 are free. Missions 5–300 require the World War Story Campaign DLC.",
+      "short_description": "Command tanks, infantry, aircraft and warships in real time on a 3D hex map. Set a forest ambush, flank a hill and send infantry to take the port. Play 20 operations solo or fight for every base in 2–4 player Survival.",
+      "supported_languages": "English<strong>*</strong>, French, Italian, German, Spanish - Spain, Japanese, Korean, Portuguese - Brazil, Russian, Simplified Chinese, Traditional Chinese, Indonesian<br><strong>*</strong>languages with full audio support",
+      "header_image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/5672880/c6039401fc2edde34cd8bd9cb2a30843baffa5fb/header.jpg?t=1798477738",
+      "capsule_image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/5672880/27e6cfce6c32de8caa5830c0de5508e1a4556c94/capsule_231x87.jpg?t=1798477738",
+      "capsule_imagev5": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/5672880/27e6cfce6c32de8caa5830c0de5508e1a4556c94/capsule_184x69.jpg?t=1798477738",
+      "website": null,
+      "pc_requirements": {
+        "minimum": "<strong>Minimum:</strong><br><ul class=\"bb_ul\"><li><strong>OS:</strong> Windows 10 64-bit (version 21H1 or newer) or Windows 11<br></li><li><strong>Processor:</strong> 64-bit dual-core processor with SSE2 support<br></li><li><strong>Memory:</strong> 8192 MB RAM<br></li><li><strong>Graphics:</strong> DirectX 11-compatible GPU<br></li><li><strong>DirectX:</strong> Version 11<br></li><li><strong>Network:</strong> Broadband Internet connection<br></li><li><strong>Storage:</strong> 1024 MB available space<br></li><li><strong>Additional Notes:</strong> Internet connection required for online multiplayer and other online features.</li></ul>"
+      },
+      "mac_requirements": [],
+      "linux_requirements": [],
+      "developers": [
+        "Honeyjam inc"
+      ],
+      "publishers": [
+        "Honeyjam inc"
+      ],
+      "package_groups": [],
+      "platforms": {
+        "windows": true,
+        "mac": false,
+        "linux": false
+      },
+      "categories": [
+        {
+          "id": 2,
+          "description": "Single-player"
+        },
+        {
+          "id": 1,
+          "description": "Multi-player"
+        },
+        {
+          "id": 49,
+          "description": "PvP"
+        },
+        {
+          "id": 36,
+          "description": "Online PvP"
+        },
+        {
+          "id": 80,
+          "description": "#category_playable_at_your_own_pace"
+        },
+        {
+          "id": 74,
+          "description": "Playable without Timed Input"
+        },
+        {
+          "id": 62,
+          "description": "Family Sharing"
+        }
+      ],
+      "genres": [
+        {
+          "id": "29",
+          "description": "Massively Multiplayer"
+        },
+        {
+          "id": "2",
+          "description": "Strategy"
+        },
+        {
+          "id": "37",
+          "description": "Free To Play"
+        },
+        {
+          "id": "70",
+          "description": "Early Access"
+        }
+      ],
+      "screenshots": [
+        {
+          "id": 0,
+          "path_thumbnail": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/5672880/47480c7192a3ffec3fb23d540211ec4e28630147/ss_47480c7192a3ffec3fb23d540211ec4e28630147.600x338.jpg?t=1798477738",
+          "path_full": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/5672880/47480c7192a3ffec3fb23d540211ec4e28630147/ss_47480c7192a3ffec3fb23d540211ec4e28630147.1920x1080.jpg?t=1798477738"
+        },
+        {
+          "id": 1,
+          "path_thumbnail": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/5672880/613f08b7ed4f3a04d39619b175c19e5673527d18/ss_613f08b7ed4f3a04d39619b175c19e5673527d18.600x338.jpg?t=1798477738",
+          "path_full": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/5672880/613f08b7ed4f3a04d39619b175c19e5673527d18/ss_613f08b7ed4f3a04d39619b175c19e5673527d18.1920x1080.jpg?t=1798477738"
+        },
+        {
+          "id": 2,
+          "path_thumbnail": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/5672880/97f91eb4dd557f7a1fad1352af479c06c6e8f73a/ss_97f91eb4dd557f7a1fad1352af479c06c6e8f73a.600x338.jpg?t=1798477738",
+          "path_full": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/5672880/97f91eb4dd557f7a1fad1352af479c06c6e8f73a/ss_97f91eb4dd557f7a1fad1352af479c06c6e8f73a.1920x1080.jpg?t=1798477738"
+        },
+        {
+          "id": 3,
+          "path_thumbnail": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/5672880/5072c3636383aa5d25bf1d852ec521c7e052fa6a/ss_5072c3636383aa5d25bf1d852ec521c7e052fa6a.600x338.jpg?t=1798477738",
+          "path_full": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/5672880/5072c3636383aa5d25bf1d852ec521c7e052fa6a/ss_5072c3636383aa5d25bf1d852ec521c7e052fa6a.1920x1080.jpg?t=1798477738"
+        },
+        {
+          "id": 4,
+          "path_thumbnail": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/5672880/7f8f67293ac1faca1b545389c5428948d89c8280/ss_7f8f67293ac1faca1b545389c5428948d89c8280.600x338.jpg?t=1798477738",
+          "path_full": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/5672880/7f8f67293ac1faca1b545389c5428948d89c8280/ss_7f8f67293ac1faca1b545389c5428948d89c8280.1920x1080.jpg?t=1798477738"
+        },
+        {
+          "id": 5,
+          "path_thumbnail": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/5672880/c8017bed3128b649443f6b97b5cebfd692e3a242/ss_c8017bed3128b649443f6b97b5cebfd692e3a242.600x338.jpg?t=1798477738",
+          "path_full": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/5672880/c8017bed3128b649443f6b97b5cebfd692e3a242/ss_c8017bed3128b649443f6b97b5cebfd692e3a242.1920x1080.jpg?t=1798477738"
+        },
+        {
+          "id": 6,
+          "path_thumbnail": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/5672880/4317bb575f2aa3be9c9ca3527c42ce01a58f7460/ss_4317bb575f2aa3be9c9ca3527c42ce01a58f7460.600x338.jpg?t=1798477738",
+          "path_full": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/5672880/4317bb575f2aa3be9c9ca3527c42ce01a58f7460/ss_4317bb575f2aa3be9c9ca3527c42ce01a58f7460.1920x1080.jpg?t=1798477738"
+        },
+        {
+          "id": 7,
+          "path_thumbnail": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/5672880/0db410b72f0b379ac65a5d269dcfef0f19f3c06e/ss_0db410b72f0b379ac65a5d269dcfef0f19f3c06e.600x338.jpg?t=1798477738",
+          "path_full": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/5672880/0db410b72f0b379ac65a5d269dcfef0f19f3c06e/ss_0db410b72f0b379ac65a5d269dcfef0f19f3c06e.1920x1080.jpg?t=1798477738"
+        }
+      ],
+      "movies": [
+        {
+          "id": 257515991,
+          "name": "Bunkoon Gameplay Trailer",
+          "thumbnail": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/257515991/53a53573e0e1506f6fca3de32672ba012f7e0000/movie_600x337.jpg?t=1798477652",
+          "dash_av1": "https://video.akamai.steamstatic.com/store_trailers/5672880/1767628778/b57726c985ba8b67db56e1b01a65c6c5c72ac94b/1798476244/dash_av1.mpd?t=1798477652",
+          "dash_h264": "https://video.akamai.steamstatic.com/store_trailers/5672880/1767628778/b57726c985ba8b67db56e1b01a65c6c5c72ac94b/1798476244/dash_h264.mpd?t=1798477652",
+          "hls_h264": "https://video.akamai.steamstatic.com/store_trailers/5672880/1767628778/b57726c985ba8b67db56e1b01a65c6c5c72ac94b/1798476244/hls_264_master.m3u8?t=1798477652",
+          "highlight": true
+        }
+      ],
+      "release_date": {
+        "coming_soon": false,
+        "date": "Dec 23, 2026"
+      },
+      "support_info": {
+        "url": "https://honey-jam.net",
+        "email": "main@honey-jam.net"
+      },
+      "background": "https://store.akamai.steamstatic.com/images/storepagebackground/app/5672880?t=1798477738",
+      "background_raw": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/5672880/e9254ca7d83e9ba0924dde8202434fffe4562300/page_bg_raw.jpg?t=1798477738",
+      "content_descriptors": {
+        "ids": [],
+        "notes": null
+      },
+      "ratings": {
+        "dejus": {
+          "rating_generated": "1",
+          "rating": "14",
+          "required_age": "14",
+          "banned": "0",
+          "use_age_gate": "0",
+          "descriptors": "Violência"
+        },
+        "steam_germany": {
+          "rating_generated": "1",
+          "rating": "12",
+          "required_age": "12",
+          "banned": "0",
+          "use_age_gate": "0",
+          "descriptors": "Gewalt"
+        }
+      }
+    }
+  }
+}

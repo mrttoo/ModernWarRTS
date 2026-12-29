@@ -1,0 +1,244 @@
+using System;
+using System.Collections;
+using System.IO;
+using Unity.Collections;
+using UnityEngine;
+
+namespace Coast
+{
+    public sealed partial class CoastGame
+    {
+        // -coastTest -volumeTest uses isolated preferences, never the player's settings.
+        IEnumerator CheckVolumePanel()
+        {
+            testAudioPrefix="Test.Volume."+Guid.NewGuid().ToString("N")+".";
+            float listener=AudioListener.volume;
+            void Check(bool condition,string message)
+            {
+                if(!condition)throw new InvalidOperationException("Audio settings "+message);
+            }
+            void CheckLevels(params int[] expected)
+            {
+                for(int i=0;i<expected.Length;i++)
+                    Check(sound.volumeBuses[i].Percent==expected[i],"channel "+i+" expected "+expected[i]);
+            }
+            void CheckMaster(int percent,bool muted)
+            {
+                Check(sound.MasterPercent==percent&&sound.MasterMuted==muted,"master settings");
+                foreach(var bus in sound.volumeBuses)
+                foreach(var source in GetComponentsInChildren<AudioSource>())
+                {
+                    float dry=bus.Level(source);
+                    if(dry<=0)continue;
+                    float expected=muted?0:dry*(bus.Percent*.01f)*(percent*.01f);
+                    Check(Mathf.Abs(source.volume-expected)<.0001f,"master output "+bus.key);
+                }
+            }
+            void SetSlider(int row,int percent)
+            {
+                var r=VolumeTrack(row);
+                var p=new Vector2(r.x+r.width*percent/100f,r.center.y);
+                Press(r.center);
+                DragVolume(p.x);
+                Release(p);
+            }
+            try
+            {
+                AudioListener.volume=0;
+                sound.Muted=sound.MusicMuted=sound.RadioMuted=false;
+                PlayerPrefs.SetInt(testAudioPrefix+"CoastMuted",1);
+                PlayerPrefs.SetInt(testAudioPrefix+"CoastMusicMuted",0);
+                LoadAudio();
+                CheckLevels(0,100,0,0);
+                CheckMaster(100,false);
+                yield return Capture("volume-title");
+                Tap(TitleAudioKey.center);
+                yield return null;yield return null;
+                Check(audioOpen,"open from title");
+                Tap(AudioResetKey.center);
+                CheckLevels(100,100,100,100);
+                SetSlider(0,85);
+                SetSlider(1,35);
+                SetSlider(2,70);
+                SetSlider(3,55);
+                CheckLevels(85,35,70,55);
+                foreach(var bus in sound.volumeBuses)bus.Set(0);
+                LoadAudio();
+                CheckLevels(85,35,70,55);
+                yield return Capture("volume-settings");
+                Tap(MuteKey(0).center);
+                CheckLevels(0,35,70,55);
+                Tap(MuteKey(0).center);
+                CheckLevels(85,35,70,55);
+                SetSlider(2,-10);
+                CheckLevels(85,35,0,55);
+                SetSlider(2,110);
+                CheckLevels(85,35,100,55);
+                SetSlider(2,70);
+                sound.StopPreview();
+                sound.Transmit("Check",cooldown:0);
+                sound.UpdateMix(.1f,0);
+                sound.Fire(Kind.Tank,1,sound.Listener.focus);
+                sound.SelectCard();
+                foreach(var bus in sound.volumeBuses)
+                {
+                    int original=bus.Percent;
+                    bool found=false;
+                    foreach(var source in GetComponentsInChildren<AudioSource>())
+                    {
+                        float dry=bus.Level(source);
+                        if(dry<=0)continue;
+                        found=true;
+                        Check(Mathf.Abs(source.volume-dry*original*.01f)<.0001f,"scaled source "+source.clip.name);
+                        bus.Set(0);
+                        Check(source.volume==0,"silent source");
+                        bus.Set(original);
+                    }
+                    Check(found,"no source for "+bus.key);
+                }
+                Debug.Log("COAST_VOLUME_CHANNELS_PASS");
+                SetSlider(MasterRow,0);
+                CheckMaster(0,false);
+                CheckLevels(85,35,70,55);
+                SetSlider(MasterRow,60);
+                CheckMaster(60,false);
+                CheckLevels(85,35,70,55);
+                yield return Capture("master-volume");
+                Tap(MuteKey(MasterRow).center);
+                sound.SelectCard();
+                sound.UpdateMix(.1f,0);
+                CheckMaster(60,true);
+                SetSlider(MasterRow,45);
+                CheckMaster(45,true);
+                sound.SetMaster(100,false);
+                LoadAudio();
+                CheckMaster(45,true);
+                CheckLevels(85,35,70,55);
+                yield return Capture("master-muted");
+                Tap(MuteKey(MasterRow).center);
+                CheckMaster(45,false);
+                CheckLevels(85,35,70,55);
+                Debug.Log("COAST_MASTER_VOLUME_PASS");
+                Tap(AudioCloseKey.center);
+                Check(!audioOpen,"close");
+                BriefMission(0);
+                AcceptMission();
+                ToggleStrategyPause();
+                yield return null;yield return null;
+                Tap(PauseAudioKey.center);
+                yield return null;yield return null;
+                Check(audioOpen&&strategyPaused,"campaign menu");
+                SetSlider(1,44);
+                Back();
+                Check(!audioOpen&&strategyPaused,"back to campaign pause");
+                LeaveStrategy();
+                OpenSurvivalLobby(true);
+                LobbyAction();
+                ToggleStrategyPause();
+                yield return null;yield return null;
+                Tap(PauseAudioKey.center);
+                yield return null;yield return null;
+                Check(audioOpen&&strategyPaused,"training menu");
+                LoadAudio();
+                CheckLevels(85,44,70,55);
+                CheckMaster(45,false);
+                Tap(MuteKey(3).center);
+                Tap(MuteKey(MasterRow).center);
+                SetSlider(MasterRow,80);
+                Tap(MuteKey(MasterRow).center);
+                CheckMaster(80,false);
+                yield return Capture("volume-training");
+                CheckLevels(85,44,70,0);
+                Tap(MuteKey(MasterRow).center);
+                Tap(AudioResetKey.center);
+                CheckMaster(100,false);
+                CheckLevels(100,100,100,100);
+                Back();
+                Check(!audioOpen&&strategyPaused,"back to training pause");
+                Debug.Log("COAST_VOLUME_PANEL_PASS");
+            }
+            finally
+            {
+                sound.Muted=sound.MusicMuted=sound.RadioMuted=true;
+                sound.StopPreview();
+                AudioListener.volume=listener;
+                foreach(var bus in sound.volumeBuses)PlayerPrefs.DeleteKey(testAudioPrefix+bus.key);
+                PlayerPrefs.DeleteKey(testAudioPrefix+"CoastMuted");
+                PlayerPrefs.DeleteKey(testAudioPrefix+"CoastMusicMuted");
+                PlayerPrefs.DeleteKey(testAudioPrefix+MasterVolumeKey);
+                PlayerPrefs.DeleteKey(testAudioPrefix+MasterMuteKey);
+                testAudioPrefix=null;
+                PlayerPrefs.Save();
+            }
+        }
+
+        // Run with -batchmode -coastTest -radioTest. Music and effects stay muted.
+        IEnumerator CheckRadio()
+        {
+            var clips=Resources.LoadAll<AudioClip>("Audio/Radio");
+            foreach(var clip in clips)
+                if(clip.channels!=1||clip.length<.3f||clip.loadState!=AudioDataLoadState.Loaded)
+                    throw new InvalidOperationException("Invalid radio clip "+clip.name);
+            if(clips.Length!=149)throw new InvalidOperationException("Radio clips "+clips.Length);
+            foreach(Drill drill in Enum.GetValues(typeof(Drill)))
+                if(!Resources.Load<AudioClip>("Audio/Radio/Drill"+drill))throw new InvalidOperationException(drill.ToString());
+            for(int i=1;i<=TheaterOperation.All.Length;i++)
+                if(!Resources.Load<AudioClip>("Audio/Radio/Brief"+i.ToString("00")))throw new InvalidOperationException("Brief "+i);
+
+            Time.captureFramerate=30;
+            if(!AudioRenderer.Start())throw new InvalidOperationException("Offline audio unavailable");
+            try
+            {
+                using var output=new BinaryWriter(File.Create(Path.Combine(captures,"radio.f32")));
+                IEnumerator Render(int frames,bool audible=true)
+                {
+                    float peak=0;
+                    for(int i=0;i<frames;i++)
+                    {
+                        sound.UpdateMix(1f/30,0);
+                        // Allow Unity to commit Play/Stop before capturing the next audio block.
+                        yield return null;
+                        int size=AudioRenderer.GetSampleCountForCaptureFrame()*2;
+                        using var buffer=new NativeArray<float>(size,Allocator.Temp);
+                        if(!AudioRenderer.Render(buffer))throw new InvalidOperationException("Audio capture failed");
+                        for(int j=0;j<size;j++)
+                        {
+                            float v=buffer[j];
+                            if(i>3)peak=Mathf.Max(peak,Mathf.Abs(v));
+                            output.Write(v);
+                        }
+                    }
+                    Debug.Log("COAST_RADIO_PEAK "+peak);
+                    if((peak>.005f)!=audible||peak>=1)throw new InvalidOperationException("Radio peak "+peak);
+                }
+                Debug.Log("COAST_RADIO_FORMAT "+clips.Length+" clips "+AudioSettings.outputSampleRate+" Hz");
+                BriefMission(0);
+                yield return Render(155);
+                AcceptMission();
+                BeginTutorial();
+                yield return Render(68);
+                EndLesson();
+                PickUnit(strategy.Units.Find(u=>u.team==LocalSide&&u.kind==Kind.Tank));
+                yield return Render(49);
+                HoldSquadPosition();
+                yield return Render(50);
+                ToggleOrders();
+                yield return Render(65);
+                sound.ReportAttack(true);
+                yield return Render(68);
+                sound.ReportAttack(true);
+                yield return Render(25,false);
+                sound.Result(true);
+                yield return Render(68);
+                sound.RadioMuted=true;
+                sound.Transmit("Check");
+                yield return Render(24,false);
+            }
+            finally
+            {
+                AudioRenderer.Stop();
+                Time.captureFramerate=0;
+            }
+        }
+    }
+}

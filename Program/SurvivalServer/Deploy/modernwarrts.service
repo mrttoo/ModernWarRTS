@@ -1,0 +1,42 @@
+[Unit]
+Description=Modern War RTS survival match service
+After=network.target
+StartLimitIntervalSec=120
+StartLimitBurst=5
+
+[Service]
+Type=simple
+DynamicUser=yes
+StateDirectory=modernwarrts
+StateDirectoryMode=0700
+WorkingDirectory=/opt/modernwarrts/current
+ExecStart=/usr/bin/dotnet /opt/modernwarrts/current/SurvivalServer.dll
+Environment=ASPNETCORE_URLS=http://127.0.0.1:47732
+Environment=SURVIVAL_DATA=/var/lib/modernwarrts
+Environment=DOTNET_ROLL_FORWARD=Major
+Environment=DOTNET_gcServer=0
+Environment=DOTNET_EnableDiagnostics=0
+Environment=Logging__LogLevel__Default=Warning
+Restart=on-failure
+RestartSec=5
+KillSignal=SIGINT
+TimeoutStopSec=15
+CPUQuota=45%
+CPUWeight=30
+Nice=5
+MemoryHigh=192M
+MemoryMax=256M
+TasksMax=80
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+PrivateTmp=true
+PrivateDevices=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

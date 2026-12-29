@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Generated on Mon, 28 Dec 2026 18:03:12 -0800 -->
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <atom:link href="https://steamcommunity.com/games/5672880" rel="self" type="application/rss+xml" />
+    <title>Bunkoon RSS Feed</title>
+    <link><![CDATA[https://steamcommunity.com/games/5672880]]></link>
+    <description><![CDATA[Events and Announcements for Bunkoon]]></description>
+    <language>en-us</language>
+    <generator>Steam Community RSS</generator>
+    <image>
+      <url>https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/5672880/27e6cfce6c32de8caa5830c0de5508e1a4556c94/capsule_231x87.jpg?t=1798477738</url>
+      <title>Bunkoon</title>
+      <link>https://steamcommunity.com/games/5672880</link>
+    </image>
+  </channel>
+</rss>
