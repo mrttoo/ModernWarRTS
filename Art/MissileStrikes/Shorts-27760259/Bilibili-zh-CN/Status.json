@@ -1,0 +1,38 @@
+{
+  "uid": "3769064275052956",
+  "checkedAt": "2026-12-29T15:26:45.415Z",
+  "platform": "Bilibili",
+  "app": 5672880,
+  "noticeTimeChina": "2026-12-29 23:23",
+  "notice": "您好，您的账号因系统检测到存在疑似引流不良信息或扰乱平台秩序的异常行为（如稿件、专栏、评论和动态等），封禁365天，封禁期间将无法使用投稿、评论、弹幕、私信、投币、标签、关注、收藏等社区功能。账号封禁时间满后，您的账号将解除封禁。请自觉遵守国家相关法律法规及《社区公约》，良好的社区氛围需要大家一起维护。",
+  "posts": [
+    {
+      "file": "Missile-zh.mp4",
+      "title": "300金币的弹道导弹和600金币的战术核弹，哪种更划算？《Bunkoon》实机对比",
+      "status": "published, verified signed out",
+      "url": "https://www.bilibili.com/video/BV1HJ2gzAEx6/",
+      "disclosure": "内容含营销信息"
+    },
+    {
+      "file": "Infantry-zh.mp4",
+      "title": "坦克都打赢了，为什么还占不下港口？《Bunkoon》13秒战术小贴士",
+      "status": "published, verified signed out",
+      "url": "https://www.bilibili.com/video/BV1HJ2gzAEcT/",
+      "disclosure": "内容含营销信息"
+    },
+    {
+      "file": "Fleet-zh.mp4",
+      "title": "从俯视战场到紧跟战舰，海战时你选哪个视角？《Bunkoon》实机演示",
+      "status": "blocked before submission",
+      "url": null,
+      "disclosure": null
+    }
+  ],
+  "appeal": {
+    "submitted": true,
+    "checkedAt": "2026-12-29T15:35:10.103Z",
+    "status": "封禁申诉已提交，正在审核中，结果将在1-3个工作日内通过系统消息通知。",
+    "message": "您好，我是韩国独立游戏《Bunkoon》开发方。本账号刚注册，收到系统通知，因疑似引流不良信息或扰乱平台秩序被封禁365天，恳请人工复核。\n\n我们通过浏览器自动化辅助投稿，短时间内发布了两条自研游戏的实机短视频，分别演示游戏中的武器选择（BV1HJ2gzAEx6）和步兵占领据点的规则（BV1HJ2gzAEcT）。两条均已勾选“内容含营销信息”。简介中确实写了可在 Steam 搜索游戏名免费游玩，目的是让玩家了解这款游戏，没有附外部链接、群号或联系方式，也没有要求转账或私下交易。\n\n烦请结合视频和简介核实是否存在误判。如投稿方式、频次或文案不符合社区规范，请告知具体问题和整改方式，我们愿意配合修改。恳请重新评估封禁决定，恢复正常投稿权限。感谢审核！",
+    "submissionPermission": "您的帐号已被禁用，无法使用投稿！"
+  }
+}
