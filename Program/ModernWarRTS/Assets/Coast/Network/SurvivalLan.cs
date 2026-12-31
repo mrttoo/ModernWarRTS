@@ -40,7 +40,15 @@ namespace Coast
         public bool SupportsCancelWaypoint {get;private set;}
         const byte FortificationOrders=26,WeatherRules=27,StrikeRules=28,GroupUpgradeOrders=29,GroupUpgradeCancelOrders=30,UpgradeQueueOrders=31,MaximumUpgradeOrders=32;
         const byte EvacuationOrders=33,ClearUpgradeQueueOrders=34,AdvanceProductionOrders=35,SkipTierWaitOrders=36;
-        const byte AutoUpgradeProductionOrders=37,AutoUpgradeTransferOrders=38;
+        const byte AutoUpgradeProductionOrders=37,AutoUpgradeTransferOrders=38,AutoProductionOrders=39,ProductionCycleOrders=40;
+        public bool SupportsAutoProduction {get;private set;}
+        public bool SupportsProductionCycle {get;private set;}
+        const byte ReorderCycleOrders=41;
+        const byte QuantityOrders=42;
+        const byte PauseCycleOrders=43;
+        public bool SupportsAutoPause {get;private set;}
+        public bool SupportsAutoQuantity {get;private set;}
+        public bool SupportsCycleReorder {get;private set;}
         bool skipTierWaitOrders,autoUpgradeProductionOrders,autoUpgradeTransferOrders;
         bool advanceProductionOrders;
         bool clearUpgradeQueueOrders;
@@ -191,7 +199,7 @@ namespace Coast
                     if(tiersEnabled&&tierEconomy)w.Write(true);
                     if(turretsEnabled)w.Write(true);
                     if(tierSight)w.Write(true);
-                    if(baseHealth)w.Write(strikeRules?AutoUpgradeTransferOrders:weatherRules?WeatherRules:fortifications?FortificationOrders:repairsEnabled?CancelWaypointOrders:TieredRecovery);
+                    if(baseHealth)w.Write(strikeRules?PauseCycleOrders:weatherRules?WeatherRules:fortifications?FortificationOrders:repairsEnabled?CancelWaypointOrders:TieredRecovery);
                 }));
         }
         void Lost(Link link)
@@ -355,6 +363,11 @@ namespace Coast
                     skipTierWaitOrders=healthVersion>=SkipTierWaitOrders;
                     autoUpgradeProductionOrders=healthVersion>=AutoUpgradeProductionOrders;
                     autoUpgradeTransferOrders=healthVersion>=AutoUpgradeTransferOrders;
+                    SupportsAutoProduction=healthVersion>=AutoProductionOrders;
+                    SupportsProductionCycle=healthVersion>=ProductionCycleOrders;
+                    SupportsCycleReorder=healthVersion>=ReorderCycleOrders;
+                    SupportsAutoQuantity=healthVersion>=QuantityOrders;
+                    SupportsAutoPause=healthVersion>=PauseCycleOrders;
                     SupportsClearRallyQueue=healthVersion>=ClearRallyQueueOrders;
                     SupportsClearUnitQueue=healthVersion>=ClearUnitQueueOrders;
                     SupportsCancelLastUnitOrder=healthVersion>=CancelLastUnitOrders;

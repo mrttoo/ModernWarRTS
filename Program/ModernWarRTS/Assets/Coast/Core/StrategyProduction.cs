@@ -1,10 +1,150 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 
 namespace Coast
 {
     internal enum ProductionMode { One, PerBase, Five, Maximum }
     internal enum ProductionCancel { Single, Five, All }
+
+    internal sealed class ProductionCycle
+    {
+        public const int MaxQuantity=99;
+        readonly List<Kind> kinds=new();
+        // Partial batches follow the unit type when cards move between slots.
+        readonly byte[] quantities=new byte[(int)Kind.Count],issued=new byte[(int)Kind.Count];
+        // Keep the end position until the next purchase. If B is added while the
+        // first A is training, B gets the next turn instead of a second A.
+        int cursor,lastBatch;
+        public bool Paused {get;private set;}
+        public void SetPaused(bool paused)=>Paused=paused&&Count>0;
+        public int Count=>kinds.Count;
+        public int IndexOf(Kind kind)=>kinds.IndexOf(kind);
+        public int NextIndex=>Count==0?-1:cursor%Count;
+        public Kind? Next=>Count==0?null:kinds[NextIndex];
+        public int Quantity(Kind kind)=>quantities[(int)kind];
+        public int Issued(Kind kind)=>issued[(int)kind];
+        public bool ChangeQuantity(Kind kind,int delta)
+        {
+            int index=IndexOf(kind);
+            if(index<0||delta!=1&&delta!=-1)return false;
+            int amount=Quantity(kind)+delta;
+            if(amount<1||amount>MaxQuantity)return false;
+            quantities[(int)kind]=(byte)amount;
+            // Registration can pay for the first unit before the first + click.
+            if(index==cursor-1&&lastBatch>0&&amount>lastBatch)
+            {
+                issued[(int)kind]=(byte)lastBatch;
+                cursor=index;
+                lastBatch=0;
+            }
+            else if(Issued(kind)>=amount)
+            {
+                if(index==NextIndex)CompleteBatch(index,Issued(kind));
+                else issued[(int)kind]=0;
+            }
+            return true;
+        }
+        public static int PreviewIndex(int index,int from,int to)
+        {
+            if(from<0||to<0)return index;
+            if(index==from)return to;
+            if(index>from&&index<=to)return index-1;
+            if(index<from&&index>=to)return index+1;
+            return index;
+        }
+        public bool Move(Kind kind,Kind destination)
+        {
+            int from=IndexOf(kind),to=IndexOf(destination);
+            if(from<0||to<0||from==to)return false;
+            // Keep the next turn at its numbered slot. Paid reservations are separate.
+            kinds.RemoveAt(from);
+            kinds.Insert(to,kind);
+            lastBatch=0;
+            return true;
+        }
+        void CompleteBatch(int index,int size)
+        {
+            issued[(int)kinds[index]]=0;
+            lastBatch=size;
+            cursor=index+1;
+        }
+        public void Advance()
+        {
+            int index=NextIndex;
+            var kind=kinds[index];
+            cursor=index;
+            lastBatch=0;
+            if(++issued[(int)kind]>=Quantity(kind))CompleteBatch(index,Issued(kind));
+        }
+        public void Clear()
+        {
+            kinds.Clear();
+            Paused=false;
+            Array.Clear(quantities,0,quantities.Length);
+            Array.Clear(issued,0,issued.Length);
+            cursor=lastBatch=0;
+        }
+        public void Set(Kind kind,bool enabled)
+        {
+            int index=IndexOf(kind);
+            if(enabled)
+            {
+                if(index<0){kinds.Add(kind);quantities[(int)kind]=1;}
+            }
+            else if(index>=0)
+            {
+                kinds.RemoveAt(index);
+                if(Count==0)Paused=false;
+                quantities[(int)kind]=issued[(int)kind]=0;
+                if(index==cursor-1)lastBatch=0;
+                if(index<cursor)cursor--;
+            }
+        }
+
+        public void Write(BinaryWriter writer,bool checkpoint=false)
+        {
+            // Keep the original layout for cycles with the default quantity.
+            bool extended=checkpoint&&cursor>0&&lastBatch!=1;
+            foreach(var kind in kinds)extended|=Quantity(kind)>1;
+            // The low six bits hold the kind count. Older saves have no pause bit.
+            writer.Write((byte)(Count|(Paused?64:0)|(extended?128:0)));
+            writer.Write((byte)cursor);
+            if(extended)writer.Write((byte)lastBatch);
+            foreach(var kind in kinds)
+            {
+                writer.Write((byte)kind);
+                if(!extended)continue;
+                writer.Write(quantities[(int)kind]);
+                writer.Write(issued[(int)kind]);
+            }
+        }
+        public void Read(BinaryReader reader,bool port)
+        {
+            Clear();
+            int header=reader.ReadByte(),count=header&63;
+            Paused=(header&64)!=0;
+            bool extended=(header&128)!=0;
+            cursor=reader.ReadByte();
+            if(count>(int)Kind.Count||cursor>count||Paused&&count==0)throw new InvalidDataException("Invalid production cycle");
+            lastBatch=extended?reader.ReadByte():cursor>0?1:0;
+            if(lastBatch>MaxQuantity||cursor==0&&lastBatch!=0)throw new InvalidDataException("Invalid batch");
+            for(int i=0;i<count;i++)
+            {
+                var kind=(Kind)reader.ReadByte();
+                if(!Rules.Deployable(kind)||Rules.Sea(kind)&&!port||IndexOf(kind)>=0)
+                    throw new InvalidDataException("Invalid automatic unit");
+                Set(kind,true);
+                if(!extended)continue;
+                int amount=reader.ReadByte(),done=reader.ReadByte();
+                if(amount<1||amount>MaxQuantity||done>=amount||
+                   i==cursor-1&&lastBatch>0&&(done!=0||lastBatch<amount))
+                    throw new InvalidDataException("Invalid automatic quantity");
+                quantities[(int)kind]=(byte)amount;
+                issued[(int)kind]=(byte)done;
+            }
+        }
+    }
 
     internal sealed class ProductionOrder
     {
@@ -15,7 +155,12 @@ namespace Coast
         public readonly StrategyUnit target;
         public int elapsed;
         public int Duration=>Rules.ProductionSeconds(kind)*Battle.Hz;
+#if UNITY_EDITOR
+        internal bool freeOrder;
+        public int Cost=>freeOrder?0:Rules.Get(kind).cost;
+#else
         public int Cost=>Rules.Get(kind).cost;
+#endif
         public Action<StrategyBase,StrategyUnit> completed;
         internal StrategyBase payer;
         internal void SetPayer(StrategyBase site)
@@ -163,7 +308,7 @@ namespace Coast
                 if(reason!=null){blocked??=reason;continue;}
                 int length=site.production.Count;
                 capacity[i]=new ProductionCapacity{
-                    slots=batch?Math.Min(ProductionOrder.Limit-length,(site.gold-ProductionUpgradeCost(site,kind))/cost):1,
+                    slots=batch?Math.Min(ProductionOrder.Limit-length,(site.Budget-ProductionUpgradeCost(site,kind))/cost):1,
                     length=length,ticks=StartDelay(site,kind,0,duration)
                 };
             }
@@ -209,6 +354,50 @@ namespace Coast
             return plan.Count;
         }
 
+        // An automatic order waits behind manual orders. Enabling it costs nothing
+        // until the base can pay for one complete reservation, including upgrades.
+        public bool SetAutoProduction(StrategyBase site,Kind kind,int team,bool enabled=true,bool replace=false)
+        {
+            if(Finished||team<=0||site==null||site.team!=team||!Bases.Contains(site))return false;
+            if(!Rules.Deployable(kind)||enabled&&(!Available(kind)||Rules.Sea(kind)&&!site.port||
+                !CanPlanProductionTier(site,kind)))return false;
+            if(replace)site.autoProduction.Clear();
+            site.autoProduction.Set(kind,enabled);
+            TryAutoProduction(site);
+            return true;
+        }
+
+        public bool SetAutoProductionPaused(StrategyBase site,bool paused,int team)
+        {
+            if(Finished||team<=0||site==null||site.team!=team||!Bases.Contains(site)||site.autoProduction.Count==0)return false;
+            site.autoProduction.SetPaused(paused);
+            if(!paused)TryAutoProduction(site);
+            return true;
+        }
+
+        public bool ChangeAutoQuantity(StrategyBase site,Kind kind,int delta,int team)
+        {
+            return !Finished&&team>0&&site!=null&&site.team==team&&Bases.Contains(site)&&
+                site.autoProduction.ChangeQuantity(kind,delta);
+        }
+
+        public bool ReorderAutoProduction(StrategyBase site,Kind kind,Kind destination,int team)
+        {
+            return !Finished&&team>0&&site!=null&&site.team==team&&Bases.Contains(site)&&
+                site.autoProduction.Move(kind,destination);
+        }
+
+        void TryAutoProduction(StrategyBase site)
+        {
+            if(site.autoProduction.Paused||site.autoProduction.Next is not Kind kind||site.production.Count!=0||site.held>0||
+                site.Budget<Rules.Get(kind).cost+ProductionUpgradeCost(site,kind))return;
+            var pop=Population(site.team);
+            if(pop.used+Rules.PopulationCost(kind)>pop.capacity)return;
+            if(ProductionCheck(site,kind,site.team,out _,pop)!=null)return;
+            ReserveProduction(site,kind,null,null);
+            site.autoProduction.Advance();
+        }
+
         int productionId;
         public ProductionOrder QueueProduction(StrategyBase site,Kind kind,int team,StrategyTile destination=null,StrategyUnit target=null)
         {
@@ -221,6 +410,9 @@ namespace Coast
         {
             if(TiersEnabled&&Rules.Tier(kind)>site.PlannedTier)ReserveUpgrades(site,Rules.Tier(kind),automatic:true);
             var job=new ProductionOrder(++productionId,kind,destination,target);
+#if UNITY_EDITOR
+            job.freeOrder=site.UnlimitedFunds;
+#endif
             site.gold-=job.Cost;
             job.SetPayer(site);
             site.production.Add(job);
@@ -316,7 +508,7 @@ namespace Coast
             // The unit and population are already reserved. The receiving treasury
             // must cover its own missing steps without using the source refund.
             int price=ProductionUpgradeCost(destination,job.kind);
-            return price>destination.gold?$"{destination.name}에 {price-destination.gold} G가 더 필요합니다.":null;
+            return price>destination.Budget?$"{destination.name}에 {price-destination.gold} G가 더 필요합니다.":null;
         }
 
         public int TransferUpgradeRefund(StrategyBase source,ProductionOrder moving,out int keep)
@@ -336,7 +528,7 @@ namespace Coast
             int refund=TransferUpgradeRefund(source,job,out int keep);
             if(ProductionUpgradeCost(destination,job.kind)>0)
                 ReserveUpgrades(destination,Rules.Tier(job.kind),automatic:true);
-            if(refund>0)
+            if(keep<source.PlannedTier)
             {
                 source.KeepUpgradesThrough(keep);
                 source.gold+=refund;
@@ -352,7 +544,7 @@ namespace Coast
             keep=site.PlannedTier;
             int amount=0;
             while(keep>required&&(site.autoUpgradeMask&(1<<(keep-1)))!=0)
-                amount+=StrategyBase.StepCost(--keep);
+                amount+=site.StepDeposit(--keep);
             return amount;
         }
 
@@ -378,7 +570,7 @@ namespace Coast
                 foreach(var job in site.production)
                     if(!plan.Contains((site,job)))required=Math.Max(required,Rules.Tier(job.kind));
                 int amount=RefundableSteps(site,required,out int keep);
-                if(commit&&amount>0)
+                if(commit&&keep<site.PlannedTier)
                 {
                     site.KeepUpgradesThrough(keep);
                     site.gold+=amount;

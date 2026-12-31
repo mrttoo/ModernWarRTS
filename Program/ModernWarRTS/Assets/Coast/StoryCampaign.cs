@@ -68,14 +68,22 @@ namespace Coast
                 f.ally,f.foe,Text("story_body_"+number),f.orders);
             return new StrategyMatch(true,f.map,op);
         }
-        static bool CanPlay(int n)=>StoryBook.Entitled(n)&&n<=Progress.storyCleared+1;
+#if UNITY_EDITOR
+        static bool PreviewAllStages { get; set; }
+#else
+        static bool PreviewAllStages=>false;
+#endif
+        static bool FullStoryAccess=>PreviewAllStages||Owns(Pack.Story);
+        static bool CanPlay(int n)=>PreviewAllStages
+            ? n>=1&&n<=StoryBook.Total
+            : StoryBook.Entitled(n)&&n<=Progress.storyCleared+1;
         static string BattleFile(int n)=>"mission-"+n.ToString("00")+".bin";
         readonly bool[] savedChapters=new bool[StoryBook.Total+1];
         bool HasBattle(int n)=>savedChapters[n];
         void ScanChapters()
         {
             int focus=Progress.storyActiveMission;
-            if(!CanPlay(focus))focus=Math.Min(Progress.storyCleared+1,Owns(Pack.Story)?StoryBook.Total:StoryBook.Free);
+            if(!CanPlay(focus))focus=Math.Min(Progress.storyCleared+1,FullStoryAccess?StoryBook.Total:StoryBook.Free);
             storyPage=(focus-1)/StoryBook.PerPage;
             ReadStoryPage();
         }
@@ -91,7 +99,7 @@ namespace Coast
             int first=storyPage*StoryBook.PerPage+1;
             for(int n=first;n<first+StoryBook.PerPage;n++)
             {
-                if(DirectoryPath==null){savedChapters[n]=false;continue;}
+                if(PreviewAllStages||DirectoryPath==null){savedChapters[n]=false;continue;}
                 string path=Path.Combine(DirectoryPath,BattleFile(n));
                 savedChapters[n]=File.Exists(path)||File.Exists(path+".bak");
             }
@@ -117,6 +125,7 @@ namespace Coast
                 briefing=false;
                 campaignLevel=battle.CampaignLevel;
                 StartStrategy(battle.mission,battle);
+                BunkoonSteam.Mark(Milestone.STORY_START);
                 nextStorySave=battle.Ticks+15*Battle.Hz;
                 OverviewMap();
                 view.StrategyCamera(ui,CampaignArea);
@@ -148,7 +157,7 @@ namespace Coast
         }
         void SaveStoryBattle()
         {
-            if(!InStory||strategy==null||briefing||strategy.Finished||!CanPlay(chapter))return;
+            if(PreviewAllStages||!InStory||strategy==null||briefing||strategy.Finished||!CanPlay(chapter))return;
             nextStorySave=strategy.Ticks+15*Battle.Hz;
             if(Write(BattleFile(chapter),strategy.SaveBattle(chapter)))savedChapters[chapter]=true;
             else Notice(GameText.T("전투를 저장할 수 없습니다. 저장 공간을 확인해 주세요."));

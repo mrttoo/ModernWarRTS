@@ -181,7 +181,8 @@ namespace Coast
                     throw new InvalidOperationException("Invalid radio clip "+clip.name);
             if(clips.Length!=149)throw new InvalidOperationException("Radio clips "+clips.Length);
             foreach(Drill drill in Enum.GetValues(typeof(Drill)))
-                if(!Resources.Load<AudioClip>("Audio/Radio/Drill"+drill))throw new InvalidOperationException(drill.ToString());
+                if(LessonVoice(drill) is string line&&!Resources.Load<AudioClip>("Audio/Radio/"+line))
+                    throw new InvalidOperationException(drill.ToString());
             for(int i=1;i<=TheaterOperation.All.Length;i++)
                 if(!Resources.Load<AudioClip>("Audio/Radio/Brief"+i.ToString("00")))throw new InvalidOperationException("Brief "+i);
 

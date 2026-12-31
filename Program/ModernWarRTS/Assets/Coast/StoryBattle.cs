@@ -9,7 +9,8 @@ namespace Coast
     {
         const int LegacyBattleFormat=0x42554E01,TransferBattleFormat=0x42554E02,GoalBattleFormat=0x42554E03,
             WeatherBattleFormat=0x42554E04,TimedUpgradeFormat=0x42554E05,QueuedUpgradeFormat=0x42554E06,
-            StrikeBattleFormat=0x42554E07,AutoUpgradeFormat=0x42554E08,BattleFormat=0x42554E09;
+            StrikeBattleFormat=0x42554E07,AutoUpgradeFormat=0x42554E08,SprintFormat=0x42554E09,
+            SingleAutoFormat=0x42554E0A,BattleFormat=0x42554E0B;
         internal byte[] SaveBattle(int chapter)
         {
             using var stream=new MemoryStream();
@@ -17,7 +18,8 @@ namespace Coast
             int TileId(StrategyTile tile)=>tile?.id??-1;
             int UnitId(StrategyUnit unit)=>unit?.hp>0?unit.id:0;
             // Keep the previous layout for checkpoints with no work in progress.
-            int format=Bases.Exists(b=>b.autoUpgradeMask!=0)?AutoUpgradeFormat:
+            int format=Bases.Exists(b=>b.autoProduction.Count>0)?BattleFormat:
+                Bases.Exists(b=>b.autoUpgradeMask!=0)?AutoUpgradeFormat:
                 Units.Exists(u=>u.strikeUntil>0)?StrikeBattleFormat:
                 Bases.Exists(b=>b.queuedUpgrades>0)?QueuedUpgradeFormat:
                 Bases.Exists(b=>b.Upgrading)?TimedUpgradeFormat:WeatherBattleFormat;
@@ -65,6 +67,7 @@ namespace Coast
                 if(format>=TimedUpgradeFormat)w.Write(b.upgradeRemaining);
                 if(format>=QueuedUpgradeFormat)w.Write(b.queuedUpgrades);
                 if(format>=AutoUpgradeFormat)w.Write((byte)b.autoUpgradeMask);
+                if(format>=BattleFormat)b.autoProduction.Write(w,checkpoint:true);
                 w.Write(UnitId(b.turretVictim));w.Write(b.turretMissed);
                 w.Write(b.rallyWaypoints.Count);
                 foreach(var pt in b.rallyWaypoints)
@@ -172,7 +175,7 @@ namespace Coast
                         (u.pausedBuild is Fortification.Trench or Fortification.Bunker)&&
                         u.finishBuild>0&&u.finishBuild<=BuildTicks(u.pausedBuild));
                 }
-                if(format>=BattleFormat)Count(Ticks+30*Battle.Hz); // Discard the old sprint timer.
+                if(format==SprintFormat)Count(Ticks+30*Battle.Hz); // Discard the old sprint timer.
                 u.patrolRoute=Route();u.patrolMarkers=Route();
                 if(u.patrolRoute!=null)Require(u.patrolIndex>=0&&u.patrolIndex<u.patrolRoute.Count);
                 if(u.patrolMarkers!=null)Require(u.patrolRoute?.Count==u.patrolMarkers.Count);
@@ -189,6 +192,14 @@ namespace Coast
                 // Checkpoints before v8 cannot distinguish player-ordered construction.
                 b.autoUpgradeMask=format>=AutoUpgradeFormat?r.ReadByte():0;
                 Require((b.autoUpgradeMask&~b.PendingUpgradeMask)==0);
+                if(format>=BattleFormat)b.autoProduction.Read(r,b.port);
+                else if(format==SingleAutoFormat)
+                {
+                    var repeat=(Kind)r.ReadByte();
+                    Require(repeat==Kind.Count||Rules.Deployable(repeat)&&(!Rules.Sea(repeat)||b.port));
+                    if(repeat!=Kind.Count)b.autoProduction.Set(repeat,true);
+                }
+                Require(b.team>0||b.autoProduction.Count==0);
                 b.turretVictim=UnitRef();b.turretMissed=Bool();
                 for(int k=Count(StrategyUnit.QueueLimit);k>0;k--)
                     b.rallyWaypoints.Add((TileRef()??throw new InvalidDataException(),Bool(),Bool(),Bool()));

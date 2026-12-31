@@ -13,7 +13,7 @@ namespace Coast
             Refresh();
             OpenFront(Front.Chapters);
         }
-        Rect StoryKey=>R(StrategyKey.x,PanelY+810,Enabled?288:523,65);
+        Rect StoryKey=>R(StrategyKey.x,PanelY+810,ShowStore?288:523,65);
         Rect StoreKey=>R(StrategyKey.x+299,PanelY+810,224,65);
         Rect StoryNextPage=>R(Left+929,PanelY+791,94,68);
         Rect StoryPrevPage=>R(Left+579,PanelY+791,94,68);
@@ -78,7 +78,11 @@ namespace Coast
             ui.Fill(R(0,0,ui.W,ui.H),Hex(0x041329,.94f));
             ui.Panel(Mid(x+114,y+76,80,80),Skin.Crest);
             ui.Label(R(x+175,y+28,975,58),story?Text("story")+"   /   "+StoryBook.Sector(storyPage):Text("store"),40,White,TextAnchor.MiddleLeft);
-            ui.Label(R(x+177,y+84,1050,41),story?string.Format(Text("story_progress"),Progress.storyCleared,StoryBook.Total)+(Owns(Pack.Story)?"":"      ·      "+Text("story_free")):Text(Connected?"steam_connected":"steam_required"),19,Connected?Aqua:Amber,TextAnchor.MiddleLeft,true);
+            string storeStatus=Text(Connected?"steam_connected":"steam_required");
+#if UNITY_EDITOR
+            if(PreviewAllSkins)storeStatus="에디터 테스트 · 모든 DLC 스킨 해금";
+#endif
+            ui.Label(R(x+177,y+84,1050,41),story?string.Format(Text("story_progress"),Progress.storyCleared,StoryBook.Total)+(FullStoryAccess?"":"      ·      "+Text("story_free")):storeStatus,19,Connected?Aqua:Amber,TextAnchor.MiddleLeft,true);
             ui.Button(R(x+1300,y+43,217,69),story&&storyFromStore?"‹   DLC":"‹   Bunkoon",Back,Skin.Card,24);
             if(story)
             {
@@ -94,7 +98,7 @@ namespace Coast
                 ui.Label(R(x+682,y+791,238,68),(storyPage+1)+"  /  "+StoryBook.Pages,31,Amber);
                 Page(StoryNextPage,"›",1);
                 Page(R(x+1039,y+791,94,68),"››",5);
-                if(!Owns(Pack.Story))
+                if(!FullStoryAccess)
                 {
                     if(Connected)ui.Button(R(x+1174,y+791,342,68),Text("buy"),()=>OpenStore(Pack.Story),Skin.Gold,19);
                     else ui.Label(R(x+1166,y+775,352,104),Text("story_locked"),17,Amber,TextAnchor.MiddleCenter,true);
@@ -105,7 +109,7 @@ namespace Coast
             {
                 Pack p=(Pack)i;
                 float top=y+151+i*124;
-                bool owned=Owns(p),active=Equipped(p);
+                bool available=CanUsePack(p),active=Equipped(p);
                 ui.Panel(R(x+78,top,1444,116),active?Skin.Active:Skin.Panel);
                 if(i<2)
                 {
@@ -121,10 +125,10 @@ namespace Coast
                 else for(int j=0;j<5;j++)Badge(p,j,R(x+87+j*54,top+35-j*3,45+j*4,45+j*4));
                 ui.Label(R(x+369,top+9,738,44),Name(p),27,White,TextAnchor.MiddleLeft);
                 ui.Label(R(x+371,top+52,746,55),Name(p,true),18,active?White:Grey,TextAnchor.MiddleLeft,true);
-                bool usable=Connected||p==Pack.Story;
-                string action=p==Pack.Story?Text("story_play"):!owned?Text("buy"):active?Text("remove_skin"):Text("equip");
-                ui.Button(PackKey(i),action,usable?()=>UsePack(p):null,!usable?Skin.Dark:!owned&&p!=Pack.Story?Skin.Card:active?Skin.Panel:Skin.Gold,20,usable?null:Grey);
-                if(owned)ui.Label(R(x+1163,top+1,327,27),Text(active?"equipped":"owned"),15,active?Navy:Aqua);
+                bool usable=Connected||available||p==Pack.Story;
+                string action=p==Pack.Story?Text("story_play"):!available?Text("buy"):active?Text("remove_skin"):Text("equip");
+                ui.Button(PackKey(i),action,usable?()=>UsePack(p):null,!usable?Skin.Dark:!available&&p!=Pack.Story?Skin.Card:active?Skin.Panel:Skin.Gold,20,usable?null:Grey);
+                if(active||Owns(p))ui.Label(R(x+1163,top+1,327,27),Text(active?"equipped":"owned"),15,active?Navy:Aqua);
             }
             ui.Button(R(x+1105,y+788,411,69),Text("restore"),Refresh,Skin.Cobalt,22);
             ui.Label(R(x+88,y+790,979,69),Text("cosmetic_only"),19,Grey,TextAnchor.MiddleLeft,true);
@@ -133,7 +137,7 @@ namespace Coast
         {
             if(p==Pack.Story){OpenStories(true);return;}
             Refresh();
-            if(!Owns(p)){OpenStore(p);return;}
+            if(!CanUsePack(p)){OpenStore(p);return;}
             if(!Toggle(p))Notice(GameText.T("스킨 설정을 저장할 수 없습니다."));
         }
         // Level 5 is an appearance for a fully restored T4 post, never a combat upgrade.

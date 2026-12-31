@@ -2053,6 +2053,218 @@ namespace Coast
             }
         }
 
+        IEnumerator CheckGuidedInputs()
+        {
+            yield return Capture("guide-title");
+            Tap(StrategyKey.center);
+            for(int i=0;i<Lessons.Length;i++)
+            {
+                if(i>0)BriefMission(i);
+                yield return null;yield return null;
+                Tap(LessonOption.center);
+                if(i==0)yield return Capture("guide-briefing");
+                Tap(AcceptKey.center);
+                int count=0;
+                while(tutorialActive)
+                {
+                    yield return null;yield return null;
+                    if(++count>30)throw new InvalidOperationException("Guide stalled at "+LessonAction);
+                    var action=LessonAction;
+                    var input=lessonInput;
+                    var start=lessonFrom;
+                    var end=lessonTo;
+                    Debug.Log($"COAST_GUIDE {i} {action} {input} {start} {end}");
+                    var selected=squad;
+                    var command=CurrentPoint;
+                    bool fast=strategyFast,paused=ordersOnly;
+                    void Rejected(string attempt)
+                    {
+                        if(!tutorialActive||pressed||dragging||LessonAction!=action||CurrentPoint!=command||
+                           squad!=selected||strategyFast!=fast||ordersOnly!=paused||lessonRetryUntil<=Time.unscaledTime)
+                            throw new InvalidOperationException($"Guide accepted {attempt} during {action}");
+                        lessonRetryUntil=0;
+                    }
+                    Tap(StrategySpeedKey.center);
+                    Rejected("speed");
+                    // The real input gate is already active while the guide is still travelling.
+                    float deadline=Time.unscaledTime+4;
+                    while(lessonMotion.progress<1)
+                    {
+                        var moving=lessonMotion;
+                        if(Time.unscaledTime>deadline||!moving.shown.focus.Contains(moving.shown.tip))
+                            throw new InvalidOperationException("Guide motion stalled or left focus at "+action);
+                        yield return null;
+                        if(lessonMotion.progress<moving.progress||lessonMotion.progress-moving.progress>.31f)
+                            throw new InvalidOperationException("Guide motion jumped at "+action);
+                    }
+                    if(!lessonMotion.shown.focus.Contains(start)||!lessonMotion.shown.focus.Contains(end)||
+                        (lessonMotion.shown.tip-start).sqrMagnitude>1)
+                        throw new InvalidOperationException("Guide missed target at "+action);
+                    if(action!=Drill.Finish){Tap(NextLessonKey.center);Rejected("skip");}
+                    if(input==LessonInput.Drag)
+                    {
+                        Press(end,BoxMode.Replace);Release(start);
+                        Rejected("backwards drag");
+                        var goal=squad?.goal;
+                        Press(start,BoxMode.Replace);
+                        StrategyMove(CampaignArea.center);
+                        yield return null;
+                        Release(CampaignArea.center);
+                        Rejected("wrong map destination");
+                        if(squad?.goal!=goal)throw new InvalidOperationException("Wrong destination replaced order");
+                        Press(start,BoxMode.Replace);
+                        StrategyMove(Vector2.Lerp(start,end,.5f));
+                        Release(StrategySpeedKey.center);
+                        Rejected("wrong drop");
+                    }
+                    else if(input==LessonInput.Tap)
+                    {
+                        StrategyRightClick(start);
+                        Rejected("wrong button");
+                        Press(start);Release(StrategySpeedKey.center);
+                        Rejected("wrong release");
+                    }
+                    else if(input==LessonInput.ShiftRight||input==LessonInput.Right)
+                    {
+                        StrategyRightClick(CampaignArea.center,input==LessonInput.ShiftRight);
+                        Rejected("wrong waypoint");
+                        StrategyRightClick(start,input!=LessonInput.ShiftRight);
+                        Rejected("wrong modifier");
+                    }
+                    else if(input==LessonInput.ShiftTap){Tap(start);Rejected("missing Shift");}
+                    if(i==0&&action==Drill.Infantry)
+                    {
+                        Tap(StrategyTag(strategy.Bases.Find(b=>b.team==LocalSide&&b!=lessonHome)).center);
+                        if(ShowProduction||lessonRetryUntil<=Time.unscaledTime)
+                            throw new InvalidOperationException("Wrong base opened");
+                        yield return Capture("guide-retry");
+                    }
+                    if(input==LessonInput.Drag)lessonStarted=Time.unscaledTime-1.28f;
+                    if(i==0||input!=LessonInput.Tap||action is Drill.AttackMove or Drill.AutoQuantity)
+                        yield return Capture($"guide-{i}-{action}-{count}");
+                    switch(input)
+                    {
+                        case LessonInput.Tap:Tap(start);break;
+                        case LessonInput.ShiftTap:Press(start,BoxMode.Add);Release(start);break;
+                        case LessonInput.Right:
+                        case LessonInput.ShiftRight:StrategyRightClick(start,input==LessonInput.ShiftRight);break;
+                        case LessonInput.Drag:
+                            Press(start,BoxMode.Replace);
+                            StrategyMove(Vector2.Lerp(start,end,.5f));
+                            yield return null;
+                            Release(end);
+                            break;
+                        case LessonInput.None:
+                            if(action==Drill.Production&&!ordersOnly)
+                                for(int tick=0;tick<3*Battle.Hz;tick++)AdvanceStrategy(1f/Battle.Hz);
+                            else if(action==Drill.AutoWait&&!ordersOnly)
+                                for(int tick=0;tick<6*Battle.Hz&&lessonHome.production.Count==0;tick++)AdvanceStrategy(1f/Battle.Hz);
+                            else if(action==Drill.Capture&&!ordersOnly)
+                                for(int tick=0;tick<60*Battle.Hz&&lessonGoal.team!=LocalSide;tick++)strategy.Tick();
+                            else throw new InvalidOperationException("Missing input for "+action);
+                            break;
+                    }
+                    yield return null;yield return null;
+                    if(tutorialActive&&action==LessonAction&&input==lessonInput&&start==lessonFrom)
+                        throw new InvalidOperationException($"Unresponsive hint {action} {start} {strategy.Error}");
+                }
+                if(lessonInput!=LessonInput.None||lessonMotion.shown.focus.width>0)
+                    throw new InvalidOperationException("Lingering tutorial hand or focus");
+                bool speed=strategyFast;
+                Tap(StrategySpeedKey.center);
+                if(strategyFast==speed)throw new InvalidOperationException("Still locked after tutorial");
+                Tap(StrategySpeedKey.center);
+                if(i==2)
+                {
+                    // The paid helicopter remains in the line while a new cycle is edited.
+                    void Toggle(Kind kind)=>StrategyRightClick(StrategyShopKey(Array.IndexOf(Arsenal,kind)).center);
+                    Toggle(Kind.Tank);
+                    Toggle(Kind.Infantry);
+                    Toggle(Kind.AA);
+                    var cycle=workshop.autoProduction;
+                    if(cycle.Count!=3||cycle.Next!=Kind.Tank||cycle.IndexOf(Kind.Infantry)!=1||cycle.IndexOf(Kind.AA)!=2)
+                        throw new InvalidOperationException("Right-click production order changed");
+                    yield return Capture("guide-cycle");
+                    yield return CheckCycleDrag();
+                    var more=QuantityKey(StrategyShopKey(0),1).center;
+                    int funds=workshop.gold,orders=workshop.production.Count;
+                    Tap(more);Tap(more);
+                    Tap(QuantityKey(StrategyShopKey(1),1).center);
+                    yield return null;
+                    Tap(QuantityKey(StrategyShopKey(0),-1).center);
+                    if(cycle.Quantity(Kind.Infantry)!=2)throw new InvalidOperationException("Decrease automatic infantry "+cycle.Quantity(Kind.Infantry));
+                    Tap(more);
+                    Press(StrategyShopKey(0).center);
+                    Release(StrategyShopKey(1).center);
+                    if(cycle.Next!=Kind.Infantry||cycle.Quantity(Kind.Infantry)!=3||cycle.Quantity(Kind.Tank)!=2||
+                        cycle.Quantity(Kind.AA)!=1||workshop.gold!=funds||workshop.production.Count!=orders)
+                        throw new InvalidOperationException("Automatic amounts after drag");
+                    yield return Capture("auto-amounts");
+                    var autoSite=workshop;
+                    Tap(AutoPauseKey.center);
+                    if(!cycle.Paused||workshop!=autoSite||workshop.gold!=funds||workshop.production.Count!=orders)
+                        throw new InvalidOperationException("Pause changed the selected base or its paid orders");
+                    yield return Capture("auto-paused");
+                    Tap(AutoPauseKey.center);
+                    if(cycle.Paused||cycle.Next!=Kind.Infantry||cycle.Quantity(Kind.Infantry)!=3||
+                        cycle.IndexOf(Kind.Tank)!=1||cycle.Quantity(Kind.Tank)!=2||cycle.IndexOf(Kind.AA)!=2||
+                        cycle.Quantity(Kind.AA)!=1||workshop.gold!=funds||workshop.production.Count!=orders)
+                        throw new InvalidOperationException("Resume changed the automatic cycle or paid orders");
+                    yield return Capture("auto-resumed");
+                    Debug.Log("COAST_AUTO_PAUSE_PASS");
+                    Toggle(Kind.Infantry);
+                    Toggle(Kind.Infantry);
+                    if(cycle.IndexOf(Kind.Infantry)!=2||cycle.IndexOf(Kind.AA)!=1||cycle.Next!=Kind.Tank)
+                        throw new InvalidOperationException("Re-added infantry did not move to the end");
+                }
+                Debug.Log($"COAST_GATE_PASS {i} steps={count}");
+            }
+        }
+
+        IEnumerator CheckCycleDrag()
+        {
+            var mouse=InputSystem.AddDevice<Mouse>();
+            void Input(Vector2 point,bool down)
+            {
+                var state=new MouseState{position=ui.Pixel(point)};
+                InputSystem.QueueStateEvent(mouse,down?state.WithButton(MouseButton.Left):state);
+                InputSystem.Update();
+                StrategyInput();
+            }
+            try
+            {
+                var site=workshop;
+                var cycle=site.autoProduction;
+                var paid=site.production[0];
+                int funds=site.gold=site.SpendableLimit;
+                var foot=StrategyShopKey(0).center;
+                var tank=StrategyShopKey(1).center;
+                var aa=StrategyShopKey(2).center;
+                Input(foot,true);Input(StrategyShopKey(3).center,true);Input(StrategyShopKey(3).center,false);
+                Input(foot,true);Input(tank,true);Input(foot,false);
+                Input(foot,true);Input(tank,true);CancelGesture();Input(tank,false);
+                if(pressed||cycleMoving||cycle.Next!=Kind.Tank||cycle.IndexOf(Kind.Infantry)!=1||site.gold!=funds)
+                    throw new InvalidOperationException("Canceled drag placed an order");
+                Input(aa,true);Input(tank,true);
+                if(!cycleMoving||cycle.IndexOf(Kind.AA)!=2)throw new InvalidOperationException("Premature cycle change");
+                yield return Capture("cycle-drag");
+                Input(tank,false);
+                if(cycle.Next!=Kind.AA||cycle.IndexOf(Kind.Tank)!=1||cycle.IndexOf(Kind.Infantry)!=2)
+                    throw new InvalidOperationException("Failed to insert AA first");
+                yield return Capture("cycle-drop");
+                Input(aa,true);Input(foot,false);
+                if(cycle.Next!=Kind.Tank||cycle.IndexOf(Kind.AA)!=2||site.gold!=funds||
+                   site.production.Count!=1||site.production[0]!=paid)
+                    throw new InvalidOperationException("Cycle drag affected paid work");
+                Input(foot,true);Input(foot,false);
+                if(site.production.Count!=2||site.production[1].kind!=Kind.Infantry||
+                    site.gold!=funds-Rules.Get(Kind.Infantry).cost)
+                    throw new InvalidOperationException("Registered card lost click-to-order");
+                Debug.Log("COAST_CYCLE_DRAG_PASS");
+            }
+            finally {InputSystem.RemoveDevice(mouse);}
+        }
+
         IEnumerator CheckCampaignLessons()
         {
             var kb=InputSystem.AddDevice<Keyboard>();
@@ -2077,34 +2289,20 @@ namespace Coast
                 Tap(LessonOption.center);
                 yield return Capture("academy-briefing");
                 Tap(AcceptKey.center);
-                yield return Expect(Drill.Base);
-                yield return Capture("academy-base");
-                Tap(StrategyTag(lessonHome).center);
-                yield return Expect(Drill.BindBase);
-                KeyPress(Key.LeftCtrl,Key.Digit1);
-                yield return Expect(Drill.Recruit);
-                yield return Capture("academy-population");
-                Tap(StrategyShopKey(0).center);
-                yield return Expect(Drill.Production);
-                yield return Capture("production-tutorial");
-                Tap(StrategyRunKey.center);
-                for(int tick=0;tick<3*Battle.Hz;tick++)AdvanceStrategy(1f/Battle.Hz);
-                yield return Expect(Drill.BindUnit);
-                KeyPress(Key.RightCtrl,Key.Numpad2);
-                yield return Expect(Drill.RecallBase);
-                KeyPress(Key.Numpad1);
-                yield return Expect(Drill.Upgrade);
-                yield return Capture("academy-hotkeys");
-                Tap(UpgradeKey.center);
-                yield return Expect(Drill.RecallUnit);
-                Tap(GroupSlot(2).center);
+                yield return Expect(Drill.Infantry);
+                KeyPress(Key.Space);
+                KeyPress(Key.Tab);
+                if(!ordersOnly||ShowProduction)throw new InvalidOperationException("Lesson shortcut bypass");
+                yield return Capture("academy-infantry");
+                Select(Kind.Infantry);
                 yield return Expect(Drill.Move);
                 yield return Capture("academy-move");
                 StrategyRightClick(StrategyTag(lessonGoal).center);
-                yield return Expect(Drill.Run);
-                Tap(StrategyRunKey.center);
                 yield return Expect(Drill.Capture);
-                for(int i=0;i<60*Battle.Hz&&lessonGoal.team!=LocalSide;i++)strategy.Tick();
+                if(ordersOnly)throw new InvalidOperationException("Pier order left battle paused");
+                while(strategy.Ticks<90*Battle.Hz&&lessonGoal.team!=LocalSide&&!strategy.Finished)strategy.Tick();
+                if(lessonGoal.team!=LocalSide)throw new InvalidOperationException("Pier capture exceeded 90s");
+                Debug.Log($"COAST_PIER_SECONDS {strategy.Ticks/(float)Battle.Hz}");
                 yield return Expect(Drill.Finish);
                 yield return Capture("academy-captured");
                 Tap(NextLessonKey.center);
@@ -2127,12 +2325,16 @@ namespace Coast
                         Select(Kind.Tank);
                         yield return Expect(Drill.AttackMove);
                         KeyPress(Key.A);
+                        yield return null;
                         Tap(Cell(7,8));
                         yield return Expect(Drill.Queue);
                         StrategyRightClick(Cell(9,8),true);
                         yield return Expect(Drill.Remove);
                         yield return Capture("academy-queue");
                         StrategyRightClick(Cell(9,8),true);
+                        yield return Expect(Drill.SelectGroup);
+                        Press(lessonFrom,BoxMode.Replace);
+                        Release(lessonTo);
                     }
                     if(i==2)
                     {
@@ -2145,9 +2347,40 @@ namespace Coast
                         KeyPress(Key.LeftShift,Key.S);
                         yield return Expect(Drill.Reinforce);
                         Tap(StrategyShopKey(0).center);
+                        yield return Expect(Drill.AutoOn);
+                        var heli=StrategyShopKey(Array.IndexOf(Arsenal,Kind.Heli)).center;
+                        int funds=lessonHome.gold;
+                        StrategyRightClick(heli);
+                        if(lessonHome.gold!=funds||lessonHome.autoProduction.Next!=Kind.Heli)
+                            throw new InvalidOperationException("Auto-production must wait for funds");
+                        yield return Expect(Drill.AutoAdd);
+                        StrategyRightClick(StrategyShopKey(0).center);
+                        if(lessonHome.autoProduction.IndexOf(Kind.Infantry)!=1||lessonHome.autoProduction.Next!=Kind.Heli)
+                            throw new InvalidOperationException("Automatic infantry must follow helicopter");
+                        yield return Expect(Drill.AutoQuantity);
+                        Tap(QuantityKey(StrategyShopKey(0),1).center);
+                        if(lessonHome.autoProduction.Quantity(Kind.Infantry)!=2)throw new InvalidOperationException("Automatic quantity");
                         yield return Expect(Drill.Production);
                         Tap(StrategyRunKey.center);
-                        for(int tick=0;tick<3*Battle.Hz;tick++)AdvanceStrategy(1f/Battle.Hz);
+                        for(int tick=0;tick<6*Battle.Hz&&!lessonHome.production.Exists(j=>j.kind==Kind.Heli);tick++)
+                            AdvanceStrategy(1f/Battle.Hz);
+                        yield return null;
+                        yield return Expect(Drill.AutoMove);
+                        if(lessonHome.autoProduction.Next!=Kind.Infantry)
+                            throw new InvalidOperationException("Missing next automatic infantry");
+                        Press(StrategyShopKey(0).center);
+                        MoveCycleCard(heli);
+                        Release(heli);
+                        yield return Expect(Drill.AutoOff);
+                        if(lessonHome.autoProduction.Next!=Kind.Heli||lessonHome.autoProduction.IndexOf(Kind.Infantry)!=0)
+                            throw new InvalidOperationException("Failed to move infantry before helicopter");
+                        StrategyRightClick(heli);
+                        yield return Expect(Drill.AutoEnd);
+                        if(lessonHome.autoProduction.Count!=1||lessonHome.autoProduction.Next!=Kind.Infantry)
+                            throw new InvalidOperationException("Removing helicopter changed infantry order");
+                        StrategyRightClick(StrategyShopKey(0).center);
+                        if(lessonHome.autoProduction.Count!=0||!lessonHome.production.Exists(j=>j.kind==Kind.Heli))
+                            throw new InvalidOperationException("Disabling auto-production canceled the order");
                     }
                     if(i==3)
                     {
@@ -2155,7 +2388,9 @@ namespace Coast
                         yield return Expect(Drill.Hold);
                         KeyPress(Key.H);
                         yield return Expect(Drill.Patrol);
-                        KeyPress(Key.P);Tap(Cell(7,8));
+                        KeyPress(Key.P);
+                        yield return null;
+                        Tap(Cell(7,8));
                         yield return Expect(Drill.Extend);
                         Press(Cell(9,8),BoxMode.Add);Release(Cell(9,8));
                         yield return Expect(Drill.Escort);

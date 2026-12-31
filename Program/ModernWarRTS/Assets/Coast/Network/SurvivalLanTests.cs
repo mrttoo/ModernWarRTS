@@ -83,6 +83,35 @@ namespace Coast
                 Wait(()=>port.production.Count==2,"multiple reservations");
                 int deleted=port.production[1].id;
                 Check(port.gold==20&&view.Population(2).used==6&&third.Match.Bases[2].production.Count==0,"private production");
+                Check(second.SupportsAutoProduction&&second.SupportsProductionCycle,"Auto-production negotiation");
+                second.SetAutoProduction(port,Kind.Tank,true);
+                Wait(()=>port.autoProduction.Next==Kind.Tank,"Enable automatic tank production remotely");
+                Check(second.SupportsAutoPause,"Pause negotiation");
+                second.SetAutoProductionPaused(port,true);
+                Wait(()=>port.autoProduction.Paused,"Pause a single default unit remotely");
+                Check(m.Bases[2].autoProduction.Paused&&!third.Match.Bases[2].autoProduction.Paused,"Private pause state");
+                Check(second.SupportsAutoQuantity,"Quantity negotiation");
+                second.ChangeAutoQuantity(port,Kind.Tank,1);
+                Wait(()=>port.autoProduction.Quantity(Kind.Tank)==2,"Single automatic tank batch");
+                second.ChangeAutoQuantity(port,Kind.Tank,1);
+                second.ChangeAutoQuantity(port,Kind.Tank,-1);
+                second.SetAutoProduction(port,Kind.Infantry,true);
+                Wait(()=>port.autoProduction.IndexOf(Kind.Infantry)==1,"Append infantry after tank remotely");
+                Check(m.Bases[2].autoProduction.Next==Kind.Tank&&third.Match.Bases[2].autoProduction.Count==0&&
+                    port.gold==20&&port.production.Count==2,"Private automatic order waits behind manual work");
+                Check(second.SupportsCycleReorder,"Cycle reorder negotiation");
+                second.ReorderCycle(port,Kind.Infantry,Kind.Tank);
+                Wait(()=>port.autoProduction.Next==Kind.Infantry,"Remote reorder before tank");
+                Check(port.autoProduction.Paused&&port.autoProduction.Quantity(Kind.Tank)==2,"Keep pause through edits");
+                second.SetAutoProductionPaused(port,false);
+                Wait(()=>!port.autoProduction.Paused,"Resume remote cycle");
+                Check(m.Bases[2].autoProduction.IndexOf(Kind.Tank)==1&&port.autoProduction.Quantity(Kind.Tank)==2&&
+                    third.Match.Bases[2].autoProduction.Count==0&&
+                    port.gold==20&&port.production.Count==2,"Only the owner's future orders move");
+                second.SetAutoProduction(port,Kind.Tank,false);
+                Wait(()=>port.autoProduction.Next==Kind.Infantry&&port.autoProduction.Count==1,"Remove just the tank remotely");
+                second.SetAutoProduction(port,Kind.Infantry,false);
+                Wait(()=>port.autoProduction.Count==0,"Disable automatic production remotely");
                 int tankId=port.production[0].id;
                 m.Bases[2].production[0].elapsed=12;
                 second.ReorderProduction(port,deleted,tankId);

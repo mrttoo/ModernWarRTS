@@ -40,12 +40,14 @@ namespace Coast
             ui=new Hud();
             view=new StageView{CombatAudio=sound,CrashSound=sound.AircraftImpact};
             OpenFront(Front.Title);
+            BunkoonSteam.Mark(Milestone.TITLE_READY);
             if(testing)StartCoroutine(CheckPlayer());
         }
         void OnDestroy()
         {
             if(volumeDrag>=0)SaveAudio();
             SaveStoryBattle();
+            TrackMissionEnd();
             BunkoonSteam.Stop();
             ReleaseAccount();CloseLan();ReleaseRadar();
             sound?.Dispose();view?.Dispose();ui?.Dispose();
@@ -147,6 +149,7 @@ namespace Coast
             extendingRally=PointCommand.None;
             pressed=false;dragging=false;button=null;
             queueSite=null;queueMoving=false;
+            cycleSite=null;cycleMoving=false;
             strategyDrag=null;dragBase=null;groupButton=boardPress=radarPress=false;
             modifiedPress=null;
             unitClick=UnitClick.Normal;
@@ -155,6 +158,7 @@ namespace Coast
         }
         void Press(Vector2 p,BoxMode box=BoxMode.None,bool selectKind=false)
         {
+            if(GuidedPlay&&!LessonPress(ref p,box,selectKind)){RepeatLessonHint();return;}
             unitClick=selectKind?UnitClick.SameKind:box==BoxMode.Add?UnitClick.Toggle:UnitClick.Normal;
             press=p;pressed=true;dragging=false;button=ui.At(p);
             if(audioOpen)
@@ -173,11 +177,24 @@ namespace Coast
         }
         void Release(Vector2 p)
         {
+            if(GuidedPlay)
+            {
+                if(!pressed)return;
+                if(!LessonRelease(ref p)){RepeatLessonHint();return;}
+                lessonRetryUntil=0;
+            }
             if(volumeDrag>=0)
             {
                 DragVolume(p.x);
                 FinishVolume(true);
                 return;
+            }
+            if(cycleSite!=null)
+            {
+                MoveCycleCard(p);
+                if(cycleMoving){DropCycleCard(p);return;}
+                if(!ShowProduction||workshop!=cycleSite||!CanCommand){CancelGesture();return;}
+                cycleSite=null;
             }
             if(queueSite!=null)
             {

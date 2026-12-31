@@ -26,7 +26,12 @@ namespace Coast
             {
                 bool known=Visible(b.tile,team);
                 w.Write((byte)b.team);
-                w.Write((byte)(team==b.team?b.production.Count:0));
+                // Preserve the single-kind layout for older peers. Only the owner
+                // can request a rotation and receive the extended list.
+                int repeat=b.autoProduction.Next is Kind kind?
+                    b.autoProduction.Paused||b.autoProduction.Count>1||b.autoProduction.Quantity(kind)>1?31:(int)kind+1:0;
+                w.Write((byte)(team==b.team?b.production.Count|(repeat<<3):0));
+                if(team==b.team&&repeat==31)b.autoProduction.Write(w);
                 if(team==b.team)foreach(var job in b.production)
                 {
                     w.Write(job.id);
@@ -269,8 +274,16 @@ namespace Coast
                 int old=b.team,oldHit=b.hitUntil;
                 b.team=r.ReadByte();
                 b.production.Clear();
-                int orders=r.ReadByte();
-                CheckPacket(orders<=ProductionOrder.Limit&&(orders==0||b.team==LocalTeam));
+                int packed=r.ReadByte(),orders=packed&7;
+                CheckPacket(orders<=ProductionOrder.Limit&&(packed==0||b.team==LocalTeam));
+                b.autoProduction.Clear();
+                if((packed>>3)==31)b.autoProduction.Read(r,b.port);
+                else if(packed>=8)
+                {
+                    var repeat=(Kind)((packed>>3)-1);
+                    CheckPacket(Rules.Deployable(repeat)&&(!Rules.Sea(repeat)||b.port));
+                    b.autoProduction.Set(repeat,true);
+                }
                 for(int j=0;j<orders;j++)
                 {
                     var job=new ProductionOrder(r.ReadInt32(),(Kind)r.ReadByte()){elapsed=r.ReadUInt16()};

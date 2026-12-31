@@ -137,6 +137,7 @@ namespace Coast
         {
             foreach(var job in production)job.ReleaseDeposit();
             production.Clear();
+            autoProduction.Clear();
             // Orders transferred elsewhere survive the loss of the paying base.
             foreach(var job in deposits)job.payer=null;
             deposits.Clear();
@@ -144,6 +145,9 @@ namespace Coast
             upgradeRemaining=0;
             queuedUpgrades=0;
             autoUpgradeMask=0;
+#if UNITY_EDITOR
+            freeUpgradeMask=0;
+#endif
             tier=1;
             health=team==0?0:HealthAt(tier);
             repairedUntil=0;
@@ -165,6 +169,7 @@ namespace Coast
         public int Income=>IncomeAt(tier);
         public int Capacity=>CapacityAt(tier);
         internal readonly List<ProductionOrder> production=new(ProductionOrder.Limit);
+        internal readonly ProductionCycle autoProduction=new();
         // Deposits stay at the paying base even when another base builds the unit.
         internal readonly List<ProductionOrder> deposits=new();
         public int SpendableLimit
@@ -181,6 +186,17 @@ namespace Coast
         public string name;
         public bool port;
         public int team,gold,held,captor,hitUntil,built;
+        // Only offline matches assign a player seat. Recheck ownership after each capture.
+#if UNITY_EDITOR
+        internal static bool EditorUnlimitedFunds;
+        internal int editorPlayer;
+        internal int freeUpgradeMask;
+        public bool UnlimitedFunds=>EditorUnlimitedFunds&&editorPlayer>0&&team==editorPlayer;
+#else
+        public bool UnlimitedFunds=>false;
+#endif
+        // Keep income, refunds and checkpoint balances in real gold.
+        internal int Budget=>UnlimitedFunds?int.MaxValue:gold;
         public const int MaxTier=4;
         public const int StartingSupply=24,SupplyPerUpgrade=8;
         public int Supply=>StartingSupply+(tier-1)*SupplyPerUpgrade;
@@ -202,6 +218,9 @@ namespace Coast
             if(target==tier)upgradeRemaining=0;
             queuedUpgrades=Math.Max(0,target-tier-1);
             autoUpgradeMask&=PendingUpgradeMask;
+#if UNITY_EDITOR
+            freeUpgradeMask&=PendingUpgradeMask;
+#endif
         }
         public int PlannedTier=>tier+(Upgrading?1+queuedUpgrades:0);
         public int NextUpgradeCost=>StepCost(PlannedTier);
@@ -219,17 +238,27 @@ namespace Coast
             while(targetTier<MaxTier)
             {
                 int price=StepCost(targetTier);
-                if(total+price>gold)break;
+                if(total+price>Budget)break;
                 total+=price;
                 targetTier++;
             }
             return total;
         }
-        public int LastQueuedCost=>queuedUpgrades>0?StepCost(PlannedTier-1):0;
+        internal int StepDeposit(int from)
+        {
+#if UNITY_EDITOR
+            if((freeUpgradeMask&(1<<from))!=0)return 0;
+#endif
+            return StepCost(from);
+        }
+        public int LastQueuedCost=>queuedUpgrades>0?StepDeposit(PlannedTier-1):0;
+        // A free step is still cancellable even when its deposit is zero.
+        internal bool HasUpgradeToCancel(UpgradeCancel mode)=>Upgrading&&
+            (mode==UpgradeCancel.All||queuedUpgrades>0&&(mode is UpgradeCancel.Last or UpgradeCancel.Queued));
         public int UpgradeRefund(UpgradeCancel mode)=>mode switch
         {
             UpgradeCancel.Last=>LastQueuedCost,
-            UpgradeCancel.Queued=>Upgrading?UpgradeDeposit-UpgradeCost:0,
+            UpgradeCancel.Queued=>Upgrading?UpgradeDeposit-StepDeposit(tier):0,
             UpgradeCancel.All=>UpgradeDeposit,
             _=>0
         };
@@ -238,7 +267,7 @@ namespace Coast
             get
             {
                 int total=0,end=PlannedTier;
-                for(int level=tier;level<end;level++)total+=StepCost(level);
+                for(int level=tier;level<end;level++)total+=StepDeposit(level);
                 return total;
             }
         }
@@ -584,6 +613,9 @@ namespace Coast
         {
             var tile=Tile(x,y);
             var b=new StrategyBase{tile=tile,name=name,team=side,gold=money};
+#if UNITY_EDITOR
+            if(!Survival)b.editorPlayer=LocalTeam;
+#endif
             b.ResetDefense();
             foreach(int index in tile.neighbors)if(Tiles[index].sea)b.port=true;
             tile.site=b;
@@ -666,7 +698,7 @@ namespace Coast
             if(b.Upgrading&&!UpgradeQueuesEnabled)return "업그레이드 중";
             if(b.held>0)return "점령 중에는 업그레이드할 수 없습니다.";
             if(b.PlannedTier>=StrategyBase.MaxTier)return "최고 티어 기지입니다.";
-            if(b.gold<b.NextUpgradeCost)return $"{b.name}에 {b.NextUpgradeCost-b.gold} G가 더 필요합니다.";
+            if(b.Budget<b.NextUpgradeCost)return $"{b.name}에 {b.NextUpgradeCost-b.gold} G가 더 필요합니다.";
             return null;
         }
         public bool Upgrade(StrategyBase b,int team,bool maximum=false)
@@ -683,7 +715,11 @@ namespace Coast
         static void ReserveUpgrades(StrategyBase b,int target,bool automatic=false)
         {
             if(automatic)b.autoUpgradeMask|=(1<<target)-(1<<b.PlannedTier);
-            b.gold-=b.CostToTier(target);
+#if UNITY_EDITOR
+            if(b.UnlimitedFunds)b.freeUpgradeMask|=(1<<target)-(1<<b.PlannedTier);
+            else
+#endif
+                b.gold-=b.CostToTier(target);
             if(!b.Upgrading)b.upgradeRemaining=b.UpgradeTicks;
             b.queuedUpgrades=target-b.tier-1;
         }
@@ -704,12 +740,12 @@ namespace Coast
         }
 
         bool CanCancelUpgrade(StrategyBase b,int team,UpgradeCancel mode)=>
-            !Finished&&team>0&&b!=null&&b.team==team&&b.Upgrading&&b.UpgradeRefund(mode)>0&&Bases.Contains(b);
+            !Finished&&team>0&&b!=null&&b.team==team&&b.HasUpgradeToCancel(mode)&&Bases.Contains(b);
 
         public int UpgradeCancelTotal(StrategyBase site,UpgradeCancel mode)
         {
             int refund=site.UpgradeRefund(mode);
-            if(refund==0||!TiersEnabled)return refund;
+            if(!TiersEnabled||!site.HasUpgradeToCancel(mode))return refund;
             int retained=mode==UpgradeCancel.All?site.tier:
                 mode==UpgradeCancel.Last?site.PlannedTier-1:site.tier+1;
             foreach(var job in site.production)
@@ -767,6 +803,9 @@ namespace Coast
             var running=ActiveProduction(b);
             b.tier++;
             b.autoUpgradeMask&=~(1<<(b.tier-1));
+#if UNITY_EDITOR
+            b.freeUpgradeMask&=~(1<<(b.tier-1));
+#endif
             // On unlock, keep the current job ahead of newly eligible orders.
             // Preserve the order of everything else, including across saves.
             if(running!=null&&running.elapsed>0&&ActiveProduction(b)!=running)
@@ -814,7 +853,7 @@ namespace Coast
                 return pop.capacity>=PopulationLimit?"최대 인구에 도달했습니다. 부대를 해산해 자리를 확보하세요.":
                     $"인구 {pop.used+cost-pop.capacity} 부족   ·   기지 점령 또는 업그레이드로 한도를 늘리세요.";
             int price=Rules.Get(k).cost+ProductionUpgradeCost(b,k);
-            if(b.gold<price)return $"{b.name}에 {price-b.gold} G가 더 필요합니다.";
+            if(b.Budget<price)return $"{b.name}에 {price-b.gold} G가 더 필요합니다.";
             start=Deployment(b,k);
             return start==null?"출격 공간이 없습니다. 기지 주변 부대를 이동하세요.":null;
         }

@@ -304,8 +304,8 @@ namespace Coast
             }
             else
             {
-                if(cost==0||b.gold<cost)return false;
-                b.gold-=cost;
+                if(cost==0||b.Budget<cost)return false;
+                if(!b.UnlimitedFunds)b.gold-=cost;
                 foreach(var u in selection)u.hp=u.Spec.hp;
             }
             return true;

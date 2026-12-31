@@ -44,7 +44,7 @@ namespace Coast
         }
     }
 
-    internal static class BunkoonSteam
+    internal static partial class BunkoonSteam
     {
         public const uint AppId=5672880;
         static readonly uint[] Products={5672910,5672920,5672930,5675510,5675520};
@@ -104,25 +104,38 @@ namespace Coast
             }
         }
         public static bool Owns(Pack p)=>Connected&&(flags&(1<<(int)p))!=0;
-        public static bool Equipped(Pack p)=>Owns(p)&&p switch {
-            Pack.Commander=>Progress.skin==1,Pack.Arctic=>Progress.skin==2,
-            Pack.Citadel=>Progress.ironCitadel,Pack.Vanguard=>Progress.vanguardHeadquarters,_=>false
+#if UNITY_EDITOR
+        static SteamProgress SkinSettings=>previewSkins??Progress;
+#else
+        internal static bool PreviewAllSkins=>false;
+        static SteamProgress SkinSettings=>Progress;
+#endif
+        public static bool ShowStore=>Enabled||PreviewAllSkins;
+        public static bool CanUsePack(Pack p)=>Owns(p)||
+            (PreviewAllSkins&&p is Pack.Commander or Pack.Arctic or Pack.Citadel or Pack.Vanguard);
+        public static bool Equipped(Pack p)=>CanUsePack(p)&&p switch {
+            Pack.Commander=>SkinSettings.skin==1,Pack.Arctic=>SkinSettings.skin==2,
+            Pack.Citadel=>SkinSettings.ironCitadel,Pack.Vanguard=>SkinSettings.vanguardHeadquarters,_=>false
         };
         public static int Army=>Equipped(Pack.Commander)?1:Equipped(Pack.Arctic)?2:0;
         public static int Post(bool home)=>home&&Equipped(Pack.Citadel)?3:Equipped(Pack.Vanguard)?4:0;
         public static int PostStyle(StrategyMatch match,StrategyBase site)
         {
-            if(site.team!=match.LocalTeam||!Enabled)return 0;
+            if(site.team!=match.LocalTeam||!ShowStore)return 0;
             int home=match.Survival?(match.LocalTeam-1)*2:1;
             return Post(site==match.Bases[home]);
         }
         public static bool Toggle(Pack p)
         {
-            if(!Owns(p)||p==Pack.Story)return false;
+            if(!CanUsePack(p)||p==Pack.Story)return false;
             bool apply=!Equipped(p);
-            if(p==Pack.Citadel)Progress.ironCitadel=apply;
-            else if(p==Pack.Vanguard)Progress.vanguardHeadquarters=apply;
-            else Progress.skin=apply?(int)p+1:0;
+            var settings=SkinSettings;
+            if(p==Pack.Citadel)settings.ironCitadel=apply;
+            else if(p==Pack.Vanguard)settings.vanguardHeadquarters=apply;
+            else settings.skin=apply?(int)p+1:0;
+#if UNITY_EDITOR
+            if(PreviewAllSkins){SavePreviewSkins();return true;}
+#endif
             return Save();
         }
 
@@ -185,6 +198,7 @@ namespace Coast
                 ulong id=SteamAPI_ISteamUser_GetSteamID(user);
                 if(id==0){Stop();return;}
                 Load(Application.persistentDataPath,id);
+                LoadMilestones();
                 UseDefault(Marshal.PtrToStringAnsi(SteamAPI_ISteamApps_GetCurrentGameLanguage(apps)));
                 Refresh();
             }
@@ -197,6 +211,7 @@ namespace Coast
             {
                 SteamAPI_RunCallbacks();
                 if(Time.unscaledTime>=refreshAt)Refresh();
+                FlushMilestones();
             }
             catch(Exception e){Fail(e);}
         }
@@ -235,6 +250,7 @@ namespace Coast
         }
         public static void Stop()
         {
+            FlushMilestones(true);
             Connected=false;
             flags=0;
             if(!initialized)return;

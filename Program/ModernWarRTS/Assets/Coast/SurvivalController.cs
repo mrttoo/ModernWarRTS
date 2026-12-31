@@ -11,7 +11,9 @@ namespace Coast
         string[] addresses=Array.Empty<string>();
         int addressIndex;
         // The legacy CoastTrainingLevel stored a selection, not evidence of a win.
-        string TrainingBestKey=>testing?testTrainingBestKey:BunkoonSteam.Key("CoastTrainingLevel.Best");
+        const string TrainingLevelPreference="CoastTrainingLevel";
+        static string TrainingRecordKey=>BunkoonSteam.Key(TrainingLevelPreference+".Best");
+        string TrainingBestKey=>testing?testTrainingBestKey:TrainingRecordKey;
         int trainingLevel=1,bestTrainingLevel;
         int SuggestedTrainingLevel=>Math.Min(bestTrainingLevel+1,StrategyMatch.MaxDifficulty);
         bool restoreBackground,confirmExit,reportedResult;
@@ -203,6 +205,7 @@ namespace Coast
             sessionFailure=null;
             confirmDisband=confirmExit=reportedResult=briefing=false;
             StartStrategy(0,match);
+            BunkoonSteam.Mark(lan==null?Milestone.TRAINING_START:Milestone.MULTI_START);
             ordersOnly=false;
             sound.SetPaused(false);
             sound.Launch();

@@ -7,7 +7,7 @@ namespace Coast
 {
     internal sealed partial class SurvivalLan
     {
-        enum Order:byte { Produce, Dispatch, Move, Rally, Merge, Stop, Hold, Ambush, Service, Disband, Upgrade, QueueMove, QueueRally, Patrol, HoldPosition, Escort, RallyPoint, RallyAttackMove, RallyPatrol, RallyHold, CancelLastRally, CancelLastUnitOrder, ClearUnitQueue, ClearRallyQueue, CancelWaypoint, CancelProduction, GroupProduction, Fortify, ReorderProduction, Strike, AutoEvacuation, Emergency, AutoEmergency }
+        enum Order:byte { Produce, Dispatch, Move, Rally, Merge, Stop, Hold, Ambush, Service, Disband, Upgrade, QueueMove, QueueRally, Patrol, HoldPosition, Escort, RallyPoint, RallyAttackMove, RallyPatrol, RallyHold, CancelLastRally, CancelLastUnitOrder, ClearUnitQueue, ClearRallyQueue, CancelWaypoint, CancelProduction, GroupProduction, Fortify, ReorderProduction, Strike, AutoEvacuation, Emergency, AutoEmergency, AutoProduction, ReorderCycle, AutoQuantity, PauseCycle }
         public void SetAutoEvacuation(bool enabled)
         {
             if(SupportsAutoEvacuation&&Match?.StrikesEnabled==true)
@@ -135,6 +135,22 @@ namespace Coast
         public void CancelProduction(StrategyBase b,int id)
         {
             if(b!=null&&id>0)SendOrder(Order.CancelProduction,null,b.tile.id,target:id);
+        }
+        public void SetAutoProduction(StrategyBase site,Kind kind,bool enabled)
+        {
+            if(SupportsAutoProduction)SendOrder(Order.AutoProduction,null,site.tile.id,kind:kind,flag:enabled,auto:SupportsProductionCycle);
+        }
+        public void SetAutoProductionPaused(StrategyBase site,bool paused)
+        {
+            if(SupportsAutoPause)SendOrder(Order.PauseCycle,null,site.tile.id,flag:paused);
+        }
+        public void ChangeAutoQuantity(StrategyBase site,Kind kind,int delta)
+        {
+            if(SupportsAutoQuantity)SendOrder(Order.AutoQuantity,null,site.tile.id,dest:delta,kind:kind);
+        }
+        public void ReorderCycle(StrategyBase site,Kind kind,Kind destination)
+        {
+            if(SupportsCycleReorder)SendOrder(Order.ReorderCycle,null,site.tile.id,dest:(int)destination,kind:kind);
         }
         public void Recruit(StrategyBase b,Kind k,StrategyTile dest=null,StrategyUnit enemy=null,bool select=true)
         {
@@ -323,6 +339,35 @@ namespace Coast
             var b=(uint)site<Match.Tiles.Length?Match.Tiles[site].site:null;
             var hit=op==Order.Upgrade||op==Order.CancelProduction||target==0?null:Match.Units.Find(v=>v.id==target&&Match.Spotted(v,team));
             void Reject(string error=null)=>Notify(error??"이 명령을 수행할 수 없습니다.");
+            if(op==Order.PauseCycle)
+            {
+                if(count!=0||dest!=-1||target!=0||kind!=Kind.Infantry||auto||!Match.SetAutoProductionPaused(b,flag,team))
+                {Reject();return;}
+                changed=true;
+                return;
+            }
+            if(op==Order.AutoQuantity)
+            {
+                if(count!=0||target!=0||flag||auto||!Match.ChangeAutoQuantity(b,kind,dest,team))
+                {Reject();return;}
+                changed=true;
+                return;
+            }
+            if(op==Order.ReorderCycle)
+            {
+                if(count!=0||target!=0||flag||auto||!Match.ReorderAutoProduction(b,kind,(Kind)dest,team))
+                {Reject();return;}
+                changed=true;
+                return;
+            }
+            if(op==Order.AutoProduction)
+            {
+                // Older clients only know how to replace a single automatic product.
+                if(count!=0||dest!=-1||target!=0||
+                   !Match.SetAutoProduction(b,kind,team,enabled:flag,replace:!auto)){Reject();return;}
+                changed=true;
+                return;
+            }
             if(op==Order.Emergency)
             {
                 Require(count>0&&site==-1&&dest==-1&&target==0&&!flag&&!auto&&kind==Kind.Infantry);

@@ -162,6 +162,7 @@ namespace Coast
                 ui.Label(R(r.x+5,r.y+50,r.width-10,30),WonMission(index)?GameText.F($"최고 {bestLevels[index]}단계  ·  추천 {SuggestedLevel(index)}단계"):current?GameText.T("브리핑 중"):GameText.T("작전 선택"),17,
                     WonMission(index)?Amber:current?White:Grey);
             }
+            if(tutorialEnabled)TapHint(new Vector2(AcceptKey.xMax-80,AcceptKey.center.y+8),Time.unscaledTime);
         }
     }
 }

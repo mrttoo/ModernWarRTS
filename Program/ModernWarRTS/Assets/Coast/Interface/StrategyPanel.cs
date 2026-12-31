@@ -11,6 +11,7 @@ namespace Coast
         Rect DisbandKey=>R(OrdersX+271,268,89,56);
         Rect FireControlKey=>R(OrdersX+17,373,110,51);
         Rect HoldPositionKey=>R(OrdersX+82,ui.H-85,61,62);
+        Rect AttackMoveKey=>R(OrdersX+147,ui.H-85,85,62);
         Rect PatrolKey=>R(OrdersX+236,ui.H-85,63,62);
         Rect AmbushKey=>R(OrdersX+134,373,109,51);
         Rect AutoAmbushKey=>R(OrdersX+250,373,110,51);
@@ -120,6 +121,44 @@ namespace Coast
         int queueId;
         Rect queueOrigin;
         bool queueMoving;
+        readonly System.Action[] shopClicks=new System.Action[Arsenal.Length];
+        StrategyBase cycleSite;
+        int cycleCard;
+        bool cycleMoving;
+        void MoveCycleCard(Vector2 point)
+        {
+            if((press-point).sqrMagnitude>=100||!StrategyShopKey(cycleCard).Contains(point))cycleMoving=true;
+        }
+        int CycleDrop(Vector2 point,out int from,out int to)
+        {
+            from=to=-1;
+            if(!cycleMoving||!CanCommand||!ShowProduction||workshop!=cycleSite)return -1;
+            var cycle=cycleSite.autoProduction;
+            from=cycle.IndexOf(Arsenal[cycleCard]);
+            if(from<0)return -1;
+            for(int i=0;i<Arsenal.Length;i++)
+            {
+                if(i==cycleCard||!StrategyShopKey(i).Contains(point))continue;
+                to=cycle.IndexOf(Arsenal[i]);
+                return to>=0?i:-1;
+            }
+            return -1;
+        }
+        void DropCycleCard(Vector2 point)
+        {
+            int target=CycleDrop(point,out _,out _);
+            var site=cycleSite;
+            var source=Arsenal[cycleCard];
+            CancelGesture();
+            if(target<0)return;
+            if(RemotePlayer)
+            {
+                if(!lan.SupportsCycleReorder){Notice(GameText.T("서버와 모든 참가자에게 최신 버전이 필요합니다."));return;}
+                lan.ReorderCycle(site,source,Arsenal[target]);
+            }
+            else if(!strategy.ReorderAutoProduction(site,source,Arsenal[target],LocalSide))return;
+            sound.Click();
+        }
         void QueueCard(Rect slot,StrategyBase site,ProductionOrder item)
         {
             System.Action click=()=>CancelProduction(site,item.id);
@@ -132,7 +171,18 @@ namespace Coast
         {
             queueSite=null;
             queueMoving=false;
+            cycleSite=null;
+            cycleMoving=false;
             if(button==null||!CanCommand)return;
+            if(ShowProduction)
+            {
+                cycleCard=System.Array.IndexOf(shopClicks,button);
+                if(cycleCard>=0&&workshop.autoProduction.IndexOf(Arsenal[cycleCard])>=0)
+                {
+                    cycleSite=workshop;
+                    return;
+                }
+            }
             foreach(var card in queueCards)
                 if(ReferenceEquals(button,card.click))
                 {
@@ -240,10 +290,14 @@ namespace Coast
             var item=queueSite.production[moveFrom];
             bool valid=moveTo>=0;
             string route=valid?$"{moveFrom+1}  →  {moveTo+1}":"×";
+            DragBadge(item.kind,route,valid);
+        }
+        void DragBadge(Kind kind,string route,bool valid)
+        {
             // Keep the row, progress and price visible while hovering over a slot.
             var badge=Mid(Clamp(ui.pointer.x-115,100,OrdersX-106),Clamp(ui.pointer.y,26,ui.H-26),194,46);
             ui.Panel(badge,valid?Skin.Active:Skin.Red);
-            ui.Photo(R(badge.x+5,badge.y+5,60,35),view.TeamIcon(item.kind,LocalSide));
+            ui.Photo(R(badge.x+5,badge.y+5,60,35),view.TeamIcon(kind,LocalSide));
             ui.Label(R(badge.x+64,badge.y,125,46),route,22,White);
         }
         const string QueueHelp="드래그로 순서 변경  ·  클릭 시 전액 환불";
@@ -303,7 +357,9 @@ namespace Coast
             var job=cancelPlan[0].job;
             int n=cancelPlan.Count;
             string key=PreviewMode==ProductionMode.Maximum?"Ctrl  ":PreviewMode==ProductionMode.Five?"Shift  ":"";
-            return GameText.F($"{key}{GameText.T(Rules.Name(job.kind))} {n}기 취소   +{n*job.Cost+cancelUpgradeRefund} G");
+            int refund=cancelUpgradeRefund;
+            foreach(var entry in cancelPlan)refund+=entry.job.Cost;
+            return GameText.F($"{key}{GameText.T(Rules.Name(job.kind))} {n}기 취소   +{refund} G");
         }
         string UpgradeRefundDetail=>GameText.F($"자동 업그레이드 환불 {cancelUpgradeRefund} G 포함");
         const string CancelHelp="같은 병종 취소   ·   Shift 최대 5기   ·   Ctrl 전체";
@@ -311,7 +367,8 @@ namespace Coast
         string AdvanceOrderHint(Kind kind)=>GameText.F($"T{Rules.Tier(kind)} 완료 후 생산   ·   지금 예약 가능");
         string AutoUpgradeHint(Kind kind,int cost)=>GameText.F($"T{Rules.Tier(kind)} 자동 업그레이드 {cost} G 포함");
         string CapacityHint=>GameText.T("보유 한도 초과 · 기지를 먼저 업그레이드하세요.");
-        bool ExceedsTreasury(StrategyBase site,Kind kind)=>!site.Upgrading&&
+        static string BaseFundsText(StrategyBase site,int change=0)=>site.UnlimitedFunds?"∞ G":$"{site.gold+change} G";
+        bool ExceedsTreasury(StrategyBase site,Kind kind)=>!site.UnlimitedFunds&&!site.Upgrading&&
             (site.port||!Rules.Sea(kind))&&strategy.Available(kind)&&
             Rules.Get(kind).cost+strategy.ProductionUpgradeCost(site,kind)>Max(site.gold,site.Capacity);
         void ProductionQueue(StrategyBase site,Kind? preview)
@@ -321,8 +378,18 @@ namespace Coast
             var activeJob=strategy.ActiveProduction(site);
             var current=activeJob??(jobs.Count>0?jobs[0]:null);
             float progress=current==null?0:current.elapsed/(float)current.Duration;
-            string status=GameText.T("생산 예약  ·  Shift 5기  ·  Ctrl 최대");
+            string status=GameText.T("우클릭 자동생산  ·  Shift 5기  ·  Ctrl 최대");
             Color ink=Aqua;
+            if(current==null&&site.autoProduction.Next is Kind repeat)
+            {
+                int need=Rules.Get(repeat).cost+strategy.ProductionUpgradeCost(site,repeat)-site.Budget;
+                status=GameText.T(Rules.Name(repeat))+"  ·  "+(need>0?GameText.F($"{need} G 부족"):
+                    GameText.Display(strategy.ProductionCheck(site,repeat,LocalSide,out _))??GameText.T("자동생산 켜짐"));
+                if(ExceedsTreasury(site,repeat))status=CapacityHint;
+                if(site.autoProduction.Paused)
+                    status=GameText.T("자동생산 일시정지 중")+"  ·  "+GameText.T(Rules.Name(repeat));
+                ink=Amber;
+            }
             if(current!=null)
             {
                 status=GameText.T(Rules.Name(current.kind))+$"  {FloorToInt(100*progress)}%";
@@ -367,6 +434,62 @@ namespace Coast
             ui.Label(R(x+280,690,64,28),$"{jobs.Count} / {ProductionOrder.Limit}",17,Amber);
             ui.Meter(R(x,716,344,10),progress);
         }
+        Rect AutoPauseKey
+        {
+            get {var slot=ShopSlot(13);return R(slot.x,slot.y,slot.width,30);}
+        }
+        void ProductionControls(StrategyBase site)
+        {
+            var next=ShopSlot(13);
+            if(site.autoProduction.Count>0&&(!RemotePlayer||lan.SupportsAutoPause))
+            {
+                bool paused=site.autoProduction.Paused;
+                ui.Button(AutoPauseKey,GameText.T(paused?"자동생산 재개":"자동생산 일시정지"),()=>
+                {
+                    if(!CanCommand||!ShowProduction||workshop!=site||site.autoProduction.Count==0)return;
+                    bool pause=!site.autoProduction.Paused;
+                    if(RemotePlayer)lan.SetAutoProductionPaused(site,pause);
+                    else strategy.SetAutoProductionPaused(site,pause,LocalSide);
+                },paused?Skin.Gold:Skin.Card,16);
+                next.yMin=AutoPauseKey.yMax+2;
+            }
+            ui.Button(next,GameText.T("다음 기지  [Tab]"),NextBase,Skin.Panel,next.height<40?16:18);
+        }
+        static Rect QuantityKey(Rect card,int delta)=>R(card.x+(delta<0?4:51),card.y+31,23,25);
+        void QuantityControl(Rect card,StrategyBase site,Kind kind,int order)
+        {
+            var cycle=site.autoProduction;
+            bool next=cycle.NextIndex==order;
+            int amount=cycle.Quantity(kind);
+            var badge=R(card.x+5,card.y+5,32,23);
+            ui.Fill(badge,next?Amber:Aqua);
+            ui.Label(badge,(next?(cycle.Paused?"Ⅱ":"▶"):"")+(order+1),15,Navy);
+            var display=R(card.x+27,card.y+31,24,25);
+            ui.Fill(display,Navy);
+            ui.Label(display,amount.ToString(),17,White);
+            // A partial bar tracks reservations, not training time.
+            if(cycle.Issued(kind)>0)
+                ui.Fill(R(display.x,display.yMax-2,display.width*cycle.Issued(kind)/amount,2),Amber);
+            void Step(int delta)
+            {
+                var key=QuantityKey(card,delta);
+                bool enabled=(delta<0?amount>1:amount<ProductionCycle.MaxQuantity)&&
+                    (!RemotePlayer||lan.SupportsAutoQuantity);
+                ui.Fill(key,!enabled?Hex(0x253C61):key.Contains(ui.pointer)?Amber:Aqua);
+                var ink=enabled?Navy:Grey;
+                ui.Fill(Mid(key.center.x,key.center.y,11,2),ink);
+                if(delta>0)ui.Fill(Mid(key.center.x,key.center.y,2,11),ink);
+                if(GuidedPlay&&LessonAction==Drill.AutoMove)return;
+                ui.Hit(key,()=>
+                {
+                    if(!CanCommand||!ShowProduction||workshop!=site)return;
+                    if(RemotePlayer)lan.ChangeAutoQuantity(site,kind,delta);
+                    else strategy.ChangeAutoQuantity(site,kind,delta,LocalSide);
+                });
+            }
+            Step(-1);
+            Step(1);
+        }
         void ProductionPanel(Kind? hover)
         {
             float x=OrdersX;
@@ -380,8 +503,8 @@ namespace Coast
             ui.Label(R(x+242,104,106,health?28:38),tiers?$"T{workshop.tier}  {facility}":facility+GameText.T(" 기지"),19,Aqua);
             float fundsY=health?144:160;
             ui.Panel(Mid(x+111,fundsY,23,23),Skin.Coin);
-            ui.Label(R(x+130,fundsY-14,146,28),$"{workshop.gold} / {workshop.Capacity} G",20,Amber,TextAnchor.MiddleLeft);
-            ui.Label(R(x+270,fundsY-14,79,28),workshop.held>0?GameText.T("점령 중"):workshop.gold>=workshop.SpendableLimit?GameText.T("한도 도달"):GameText.F($"초당 +{workshop.Income}"),17,Grey);
+            ui.Label(R(x+130,fundsY-14,146,28),workshop.UnlimitedFunds?"∞ G":$"{workshop.gold} / {workshop.Capacity} G",20,Amber,TextAnchor.MiddleLeft);
+            ui.Label(R(x+270,fundsY-14,79,28),workshop.held>0?GameText.T("점령 중"):workshop.UnlimitedFunds?"":workshop.gold>=workshop.SpendableLimit?GameText.T("한도 도달"):GameText.F($"초당 +{workshop.Income}"),17,Grey);
             if(health)
             {
                 ui.Label(R(x+100,155,111,25),$"HP {workshop.HP} / {workshop.MaxHP}",17,
@@ -445,7 +568,8 @@ namespace Coast
                     canUpgrade?Skin.Gold:Skin.Dark,missiles?17:18,canUpgrade?Navy:max?Aqua:Grey);
             }
             if(missiles)StrikeButton(max);
-            ui.Button(ShopSlot(13),GameText.T("다음 기지  [Tab]"),NextBase,Skin.Panel,18);
+            ProductionControls(workshop);
+            int drop=CycleDrop(ui.pointer,out int sourceOrder,out int targetOrder);
             for(int i=0;i<Arsenal.Length;i++)
             {
                 Kind k=Arsenal[i];
@@ -458,14 +582,25 @@ namespace Coast
                 int cost=Rules.Get(k).cost+strategy.ProductionUpgradeCost(workshop,k);
                 int need=Rules.PopulationCost(k);
                 bool active=strategy.ProductionCheck(workshop,k,LocalSide,out _,pop)==null;
-                ui.Panel(r,hover==k?Skin.Active:active?Skin.Card:Skin.Dark);
-                ui.Photo(Mid(r.x+41,r.center.y+7,65,36),view.TeamIcon(k,LocalSide),active?1:.48f);
-                if(tiers)ui.Label(R(r.x+6,r.y+2,27,22),$"T{tier}",15,locked?Grey:advance?Amber:Aqua);
-                ui.Label(R(r.x+30,r.y+2,46,22),GameText.F($"인구 {need}"),14,pop.used+need>pop.capacity?Salmon:Grey);
-                ui.Label(R(r.x+75,r.y+2,88,28),GameText.T(Rules.Name(k)),18,active?(advance?Amber:White):Grey);
-                ui.Label(R(r.x+71,r.y+29,94,26),unsupported?GameText.T("버전 제한"):port?GameText.T("항구 필요"):GameText.F($"{cost}G  {Rules.ProductionSeconds(k)}초"),16,active?Amber:Grey);
-                ui.Hit(r,()=>Recruit(k));
+                int order=ProductionCycle.PreviewIndex(workshop.autoProduction.IndexOf(k),sourceOrder,targetOrder);
+                bool repeat=order>=0;
+                if(i==drop||cycleMoving&&i==cycleCard)
+                    ui.Fill(R(r.x-2,r.y-2,r.width+4,r.height+4),i==drop?Amber:Aqua);
+                ui.Panel(r,hover==k?Skin.Active:repeat?Skin.Cobalt:active?Skin.Card:Skin.Dark);
+                ui.Photo(repeat?Mid(r.x+56,r.y+17,39,25):Mid(r.x+41,r.center.y+7,65,36),view.TeamIcon(k,LocalSide),active||repeat?1:.48f);
+                if(!repeat)
+                {
+                    if(tiers)ui.Label(R(r.x+6,r.y+2,27,22),$"T{tier}",15,locked?Grey:advance?Amber:Aqua);
+                    ui.Label(R(r.x+30,r.y+2,46,22),GameText.F($"인구 {need}"),14,pop.used+need>pop.capacity?Salmon:Grey);
+                }
+                ui.Label(R(r.x+75,r.y+2,88,28),GameText.T(Rules.Name(k)),18,repeat?White:active?(advance?Amber:White):Grey);
+                ui.Label(R(r.x+71,r.y+29,94,26),unsupported?GameText.T("버전 제한"):port?GameText.T("항구 필요"):GameText.F($"{cost}G  {Rules.ProductionSeconds(k)}초"),16,active||repeat?Amber:Grey);
+                shopClicks[i]=()=>Recruit(k);
+                ui.Hit(r,shopClicks[i]);
+                if(repeat)QuantityControl(r,workshop,k,order);
             }
+            if(cycleMoving&&sourceOrder>=0)
+                DragBadge(Arsenal[cycleCard],drop>=0?$"{sourceOrder+1}  →  {targetOrder+1}":"×",drop>=0);
             var mode=PreviewMode;
             bool batch=hover.HasValue&&(mode is ProductionMode.Five or ProductionMode.Maximum);
             string blocked=null;
@@ -478,7 +613,9 @@ namespace Coast
             }
             ProductionQueue(workshop,batch&&blocked==null?hover:null);
             ui.Fill(R(x+18,795,342,2),Hex(0x34537B));
-            if(cancelPlan.Count>0)
+            if(cycleMoving)
+                ui.Label(R(x+16,805,346,63),GameText.T("순서를 바꿀 자동생산 카드에 놓으세요"),18,Aqua,TextAnchor.MiddleCenter,true);
+            else if(cancelPlan.Count>0)
             {
                 ui.Label(R(x+16,804,346,36),cancelUpgradeRefund>0?UpgradeRefundDetail:
                     PreviewMode is ProductionMode.Maximum or ProductionMode.Five?CancelHelp:QueueHelp,17,White);
@@ -502,16 +639,28 @@ namespace Coast
                 int autoCost=(workshop.port||!Rules.Sea(k))&&strategy.Available(k)?strategy.ProductionUpgradeCost(workshop,k):0;
                 bool incompatible=workshop.attackRally&&!Rules.CanAttack(k,workshop.rallyUnit?.kind??Kind.HQ);
                 int missing=pop.used+Rules.PopulationCost(k)-pop.capacity;
-                ui.Label(R(x+16,806,346,36),locked?GameText.F($"T{Rules.Tier(k)} 해금   ·   {GameText.T(Rules.Name(k))}   {spec.cost} G"):
+                string toggle=workshop.autoProduction.IndexOf(k)>=0?
+                    "+/− 수량  ·  드래그 순서 변경  ·  우클릭 해제":
+                    workshop.autoProduction.Count>0?"우클릭으로 자동생산 순서에 추가":"우클릭으로 자동생산 설정";
+                ui.Label(R(x+16,798,346,29),locked?GameText.F($"T{Rules.Tier(k)} 해금   ·   {GameText.T(Rules.Name(k))}   {spec.cost} G"):
                     advance&&ExceedsTreasury(workshop,k)?CapacityHint:
                     advance?GameText.Display(strategy.ProductionCheck(workshop,k,LocalSide,out _,pop))??AdvanceOrderHint(k):
                     missing>0?GameText.F($"인구 {missing} 부족  ·  ")+(pop.capacity==StrategyMatch.PopulationLimit?GameText.T("부대를 해산하세요"):GameText.T("기지 점령 또는 업그레이드")):
                     incompatible?(workshop.RallyCount>1?GameText.T("경유지만 이동   ·   지정 목표 공격 불가"):GameText.T("지정 목표 공격 불가   ·   생산 후 대기")):Specialty(k),18,locked||advance?Amber:incompatible||missing>0?Salmon:Aqua);
-                ui.Label(R(x+16,844,346,37),autoCost>0?AutoUpgradeHint(k,autoCost):Rules.Support(k)?
+                if(!locked&&strategy.Available(k)&&(!Rules.Sea(k)||workshop.port)&&(!RemotePlayer||lan.SupportsAutoProduction))
+                    ui.Label(R(x+16,855,346,28),GameText.T(toggle),17,Amber);
+                ui.Label(R(x+16,826,346,29),autoCost>0?AutoUpgradeHint(k,autoCost):Rules.Support(k)?
                     (strategy.Available(k)?GameText.F($"HP {spec.hp}   {(k==Kind.Medic?GameText.T("치료"):GameText.T("수리"))} +{StrategyMatch.RepairRate} HP/초   범위 1칸"):GameText.T("서버와 참가자 모두 최신 버전이 필요합니다.")):GameText.F($"HP {spec.hp}   공격 {spec.damage}   사거리 {ReachText(k)}   시야 {strategy.Conditions.Sight(StrategyMatch.Sight(k))}칸"),17,Grey);
             }
             else
             {
+                if(workshop.autoProduction.Count>0&&(!RemotePlayer||lan.SupportsAutoPause)&&AutoPauseKey.Contains(ui.pointer))
+                {
+                    string tip=workshop.autoProduction.Paused?"저장된 순서와 남은 수량대로 이 기지의 자동생산을 재개합니다.":
+                        "이 기지의 자동생산만 멈춥니다. 이미 예약한 유닛은 계속 생산합니다.";
+                    ui.Label(R(x+16,806,346,70),GameText.T(tip),17,Aqua,TextAnchor.MiddleCenter,true);
+                    return;
+                }
                 if(workshop.Upgrading&&UpgradeCancelKey(missiles?StrikeSlot(false):UpgradeKey).Contains(ui.pointer))
                 {
                     ui.Label(R(x+16,806,346,70),UpgradeRefundHint(workshop),17,Amber,TextAnchor.MiddleCenter,true);
@@ -773,15 +922,15 @@ namespace Coast
                 if(large)
                 {
                     ui.Label(R(left,row.y+2,135,30),$"{tierText}  {GameText.T(site.name)}",17,White,TextAnchor.MiddleLeft);
-                    ui.Label(R(left+135,row.y+2,77,30),change!=0?$"{site.gold+change} G":
-                        site.Upgrading?$"↑ {FloorToInt(site.UpgradeProgress*100)}%":$"{site.gold} G",16,Amber);
+                    ui.Label(R(left+135,row.y+2,77,30),site.Upgrading&&change==0?$"↑ {FloorToInt(site.UpgradeProgress*100)}%":
+                        BaseFundsText(site,change),16,Amber);
                     ui.Label(R(left+209,row.y+2,site.Upgrading?87:119,30),state,16,Aqua,TextAnchor.MiddleRight);
                 }
                 else if(!small)
                 {
                     float width=site.Upgrading?100:130;
                     ui.Label(R(left,row.y+1,width,22),$"{tierText}  {GameText.T(site.name)}",16,White,TextAnchor.MiddleLeft);
-                    ui.Label(R(left,row.y+21,width,20),$"{site.gold+change} G   {state}",15,first==null?Grey:Aqua,TextAnchor.MiddleLeft);
+                    ui.Label(R(left,row.y+21,width,20),$"{BaseFundsText(site,change)}   {state}",15,first==null?Grey:Aqua,TextAnchor.MiddleLeft);
                 }
                 else
                 {
@@ -802,7 +951,7 @@ namespace Coast
                 var nameKey=R(row.x,row.y,large?row.width:141,large?39:row.height);
                 if(!queueMoving&&nameKey.Contains(ui.pointer))
                 {
-                    hint=$"{tierText}  {GameText.T(site.name)}   ·   HP {site.HP}   ·   {site.gold} G   ·   {site.production.Count}/5";
+                    hint=$"{tierText}  {GameText.T(site.name)}   ·   HP {site.HP}   ·   {BaseFundsText(site)}   ·   {site.production.Count}/5";
                     ink=Amber;
                 }
                 ui.Hit(nameKey,()=>SelectBase(site));
@@ -929,7 +1078,7 @@ namespace Coast
                     FortificationPanel();
                 else
                 {
-                    bool refill=b!=null&&cost>0&&b.gold>=cost;
+                    bool refill=b!=null&&cost>0&&b.Budget>=cost;
                     ui.Button(RefillKey,GameText.T("병력 보충"),refill?()=>BaseAction(false):null,refill?Skin.Gold:Skin.Dark,21,refill?Navy:Grey);
                     ui.Button(EnterBaseKey,GameText.T("기지 진입"),b!=null?()=>BaseAction(true):null,b!=null?Skin.Card:Skin.Dark,21,b!=null?White:Grey);
                     string hint=b==null?GameText.T("아군 기지에 정차하면 이용할 수 있습니다."):
@@ -950,7 +1099,7 @@ namespace Coast
                 bool stationed=pickedUnits.TrueForAll(v=>v.HoldingPosition);
                 ui.Button(R(x+17,ui.H-85,61,62),GameText.T("정지\n[S]"),HaltSquad,Skin.Card,16);
                 ui.Button(HoldPositionKey,GameText.T("고수\n[H]"),HoldSquadPosition,stationed?Skin.Gold:Skin.Cobalt,16,stationed?Navy:White);
-                ui.Button(R(x+147,ui.H-85,85,62),GameText.T("공격 이동\n[A]"),CanAttackMove?ArmAttackMove:null,
+                ui.Button(AttackMoveKey,GameText.T("공격 이동\n[A]"),CanAttackMove?ArmAttackMove:null,
                     !CanAttackMove?Skin.Dark:aimingAttack?Skin.Gold:Skin.Cobalt,16,!CanAttackMove?Grey:aimingAttack?Navy:White);
                 ui.Button(PatrolKey,GameText.T("순찰\n[P]"),ArmPatrol,
                     TargetingPatrol?Skin.Gold:pickedUnits.Exists(v=>v.Patrolling)?Skin.Active:Skin.Cobalt,16,TargetingPatrol?Navy:White);

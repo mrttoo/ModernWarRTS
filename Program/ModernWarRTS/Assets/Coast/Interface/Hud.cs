@@ -9,7 +9,7 @@ namespace Coast
     // A compact retained uGUI layer. Nodes stay allocated and are updated in drawing order.
     sealed partial class Hud : IDisposable
     {
-        public enum Skin { Panel, Card, Active, Gold, Dark, Red, Bar, Rank, Shade, Life, Danger, Cobalt, Ivory, Tag, Price, Flat, Coin, Arrow, Shield, Pause, Aim, Chevron, Skull, Advance, Spark, Shadow, Tab, Crest, Prism, Glint, Lock, Stripes, Medal, Wings, Rays, Banner, Disc, Halo, Check, Fade }
+        public enum Skin { Panel, Card, Active, Gold, Dark, Red, Bar, Rank, Shade, Life, Danger, Cobalt, Ivory, Tag, Price, Spotlight, Flat, Coin, Arrow, Shield, Pause, Aim, Chevron, Skull, Advance, Spark, Shadow, Tab, Crest, Prism, Glint, Lock, Stripes, Medal, Wings, Rays, Banner, Disc, Halo, Check, Fade, Finger, RightMouse, LeftMouse }
         public static readonly Color White=Hex(0xFCFAFF), Aqua=Hex(0x5CFBFF), Amber=Hex(0xFFDF37),
             Navy=Hex(0x102341), Grey=Hex(0xBDD2EA), Salmon=Hex(0xFF8379);
         public static Color Hex(int value,float alpha=1) => new Color32((byte)(value>>16),(byte)(value>>8),(byte)value,(byte)(alpha*255));
@@ -38,7 +38,7 @@ namespace Coast
             public Node(Transform parent, int type, Font font)
             {
                 this.type=type;
-                go=new GameObject(type==0?"Plate":type==1?"Label":type==3?"Army HP":"Portrait",typeof(RectTransform));
+                go=new GameObject(type==0?"Plate":type==1?"Label":type==3?"Army HP":type==4?"Guide Hand":"Portrait",typeof(RectTransform));
                 rt=go.GetComponent<RectTransform>();
                 rt.SetParent(parent,false);
                 rt.anchorMin=rt.anchorMax=rt.pivot=new Vector2(0,1);
@@ -60,8 +60,9 @@ namespace Coast
                     bars=go.AddComponent<ArmyBars>();
                     bars.raycastTarget=false;
                 }
-                else if (type==0)
+                else if (type==0||type==4)
                 {
+                    if(type==4)rt.pivot=new Vector2(.26f,.91f);
                     img=go.AddComponent<UnityEngine.UI.Image>();
                     img.raycastTarget=false;
                 }
@@ -197,8 +198,15 @@ namespace Coast
         }
 
         // Nine-sliced facets retain the same rim width for tall panels and narrow keys.
+        const int PlateBorder=23;
         static Color Metal(Skin skin,float a,float b,float v,float t,float cut)
         {
+            if(skin==Skin.Spotlight)
+            {
+                // The transparent middle stretches while the soft rim stays the same width.
+                float x=Mathf.Max(0,PlateBorder-a),y=Mathf.Max(0,PlateBorder-b);
+                return Hex(0xFFFFFF,Mathf.SmoothStep(0,1,Mathf.Sqrt(x*x+y*y)/(PlateBorder-1)));
+            }
             float d=Mathf.Min(Mathf.Min(a,b),(a+b-cut)*.707107f);
             if(skin==Skin.Shade)return Hex(0x030611,Mathf.Clamp01((d+1)*.27f)*.62f);
             if(skin==Skin.Bar)return Hex(0x050813,Mathf.Clamp01(d+.5f));
@@ -309,7 +317,7 @@ namespace Coast
                     Emblem(skin,2*u/width-1,2*t-1);
             }
             tex.SetPixels32(pixels);tex.Apply(false,true);
-            float bdr=small?3:plate?23:0;
+            float bdr=small?3:plate?PlateBorder:0;
             return Sprite.Create(tex,new Rect(0,0,width,n),Vector2.one*.5f,100,0,SpriteMeshType.FullRect,Vector4.one*bdr);
         }
         public void Dispose()

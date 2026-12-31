@@ -54,7 +54,7 @@ namespace Coast
                     if(tierEconomy)w.Write(true);
                     if(Match.TurretsEnabled)w.Write(true);
                     if(Match.TierSightEnabled)w.Write(true);
-                    if(Match.BaseHealthEnabled)w.Write(Match.StrikesEnabled?AutoUpgradeTransferOrders:Match.WeatherEnabled?WeatherRules:Match.FortificationsEnabled?FortificationOrders:Match.BaseDispatchEnabled?CancelWaypointOrders:TieredRecovery);
+                    if(Match.BaseHealthEnabled)w.Write(Match.StrikesEnabled?PauseCycleOrders:Match.WeatherEnabled?WeatherRules:Match.FortificationsEnabled?FortificationOrders:Match.BaseDispatchEnabled?CancelWaypointOrders:TieredRecovery);
                 }));
             DedicatedWorld();
         }

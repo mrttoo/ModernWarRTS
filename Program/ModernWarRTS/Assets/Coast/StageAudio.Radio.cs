@@ -168,10 +168,15 @@ namespace Coast
             if(!tutorialActive)sound.Transmit(key,count:variations);
         }
 
+        // These exercises use the visual guide without a recorded line.
+        static string LessonVoice(Drill step)=>step==Drill.Infantry?"NeedInfantry":
+            step is Drill.SelectGroup or Drill.AutoOn or Drill.AutoAdd or Drill.AutoQuantity or
+            Drill.AutoWait or Drill.AutoMove or Drill.AutoOff or Drill.AutoEnd?null:"Drill"+step;
         void TrainingRadio()
         {
             sound.SilenceRadio();
-            sound.Transmit("Drill"+LessonAction,StageAudio.Priority.Guide,cooldown:0,delay:.28f);
+            if(LessonVoice(LessonAction) is string line)
+                sound.Transmit(line,StageAudio.Priority.Guide,cooldown:0,delay:.28f);
         }
     }
 }

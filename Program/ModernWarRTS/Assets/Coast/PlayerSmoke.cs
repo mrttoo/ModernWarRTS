@@ -42,6 +42,22 @@ namespace Coast
             if(restored.Forecast!=WeatherMode.Snow||restored.Lighting!=Daylight.Night||
                 restored.Units.Find(u=>u.id==walker.id).progress!=walker.progress)
                 throw new InvalidOperationException("Weather checkpoint");
+            if(!checkpoint.SetAutoProduction(site,Kind.Tank,1)||!checkpoint.SetAutoProduction(site,Kind.Infantry,1))
+                throw new InvalidOperationException("Automatic production cycle");
+            checkpoint.ChangeAutoQuantity(site,Kind.Tank,1,1);
+            site.autoProduction.Advance();
+            checkpoint.SetAutoProductionPaused(site,true,1);
+            var repeatSave=NewChapter(1);
+            repeatSave.RestoreBattle(checkpoint.SaveBattle(1),1);
+            var repeatSite=repeatSave.Tiles[site.tile.id].site;
+            if(!repeatSite.autoProduction.Paused||repeatSite.autoProduction.IndexOf(Kind.Tank)!=0||repeatSite.autoProduction.Next!=Kind.Tank||
+                repeatSite.autoProduction.Issued(Kind.Tank)!=1||repeatSite.autoProduction.Quantity(Kind.Tank)!=2||
+                repeatSite.gold!=site.gold||repeatSite.production.Count!=site.production.Count)
+                throw new InvalidOperationException("Auto-production checkpoint");
+            repeatSave.SetAutoProductionPaused(repeatSite,false,1);
+            if(repeatSite.autoProduction.Paused)throw new InvalidOperationException("Resume after checkpoint");
+            if(repeatSite.production.Count==0)repeatSite.autoProduction.Advance();
+            if(repeatSite.autoProduction.Next!=Kind.Infantry)throw new InvalidOperationException("Resumed batch");
             // Version 3 had no condition bytes after the nine header integers.
             var older=NewChapter(3);
             older.SetConditions(WeatherMode.Clear,Daylight.Day);
@@ -534,6 +550,18 @@ namespace Coast
             canvas.worldCamera=camera;
             canvas.planeDistance=1;
             Debug.Log("COAST_SMOKE "+Screen.width+"x"+Screen.height+" "+SystemInfo.graphicsDeviceType);
+            if(Array.IndexOf(Environment.GetCommandLineArgs(),"-lessonTest")>=0)
+            {
+                Time.captureFramerate=30;
+                GameText.Load(0);
+                openedAt-=2;
+                yield return CheckGuidedInputs();
+                camera.targetTexture=null;
+                rt.Release();Destroy(rt);
+                Debug.Log("COAST_GUIDED_INPUT_PASS");
+                Application.Quit(0);
+                yield break;
+            }
             if(Array.IndexOf(Environment.GetCommandLineArgs(),"-volumeTest")>=0)
             {
                 GameText.Load(0);

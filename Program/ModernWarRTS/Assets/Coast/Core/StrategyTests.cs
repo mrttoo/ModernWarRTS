@@ -4104,6 +4104,21 @@ namespace Coast
             }
         }
 
+        static void FirstPier()
+        {
+            var m=new StrategyMatch();
+            m.SetCampaignLevel(1);
+            var foot=m.Units.Find(u=>u.team==1&&u.CanCapture);
+            var pier=m.Bases.Find(b=>b.team==0);
+            Check(foot!=null&&pier?.name==TheaterOperation.All[0].forward,"Starting infantry and pier");
+            int capturedAt=-1;
+            m.Captured+=site=>{if(site==pier&&site.team==1)capturedAt=m.Ticks;};
+            Check(m.Order(foot,pier.tile),"Initial pier order");
+            // Reserve at least one minute for reading and the two inputs.
+            while(m.Ticks<30*Battle.Hz&&!m.Finished&&capturedAt<0)m.Tick();
+            Check(capturedAt>=StrategyBase.Hold&&pier.team==1,"Starting infantry must capture within 30s");
+        }
+
         static void CampaignLevels()
         {
             var duel=Empty();
@@ -4154,8 +4169,183 @@ namespace Coast
             }
         }
 
+        static void AutoProductionTiming()
+        {
+            var match=Empty();
+            var port=match.Bases[0];
+            var land=match.Bases[1];
+            int price=Rules.Get(Kind.Infantry).cost;
+            port.gold=price-port.Income;
+            Check(!match.SetAutoProduction(port,Kind.Tank,2)&&!match.SetAutoProduction(land,Kind.Frigate,1)&&
+                !match.SetAutoProduction(port,Kind.HQ,1),"Only valid owned facilities can repeat");
+            Check(match.SetAutoProduction(port,Kind.Infantry,1),"Enable before affordable");
+            Advance(match,Battle.Hz-1);
+            Check(port.production.Count==0&&port.gold==price-port.Income,"No premature payment");
+            match.Tick();
+            Check(port.production.Count==1&&port.gold==0&&land.production.Count==0,"Use this base's income exactly once");
+            port.gold=port.SpendableLimit;
+            int duration=port.production[0].Duration;
+            Advance(match,duration-1);
+            Check(port.production.Count==1&&port.built==0,"No speculative queue filling");
+            match.Tick();
+            Check(port.built==1&&port.production.Count==1&&port.production[0].elapsed==0,"Repeat on completion");
+            var running=port.production[0];
+            Check(match.SetAutoProduction(port,Kind.Tank,1)&&match.SetAutoProduction(port,Kind.Tank,1)&&
+                port.autoProduction.Count==2&&port.autoProduction.Next==Kind.Tank,"Append after the current turn exactly once");
+            Check(match.SetAutoProduction(port,Kind.Infantry,1,false)&&port.autoProduction.Next==Kind.Tank&&
+                match.SetAutoProduction(port,Kind.Tank,1,false)&&port.production[0]==running,"Disable preserves paid work");
+            Advance(match,duration);
+            Check(port.built==2&&port.production.Count==0,"No repeat after disable");
+            port.gold=port.Capacity;
+            var manual=match.QueueProduction(port,Kind.Infantry,1);
+            Check(manual!=null&&match.SetAutoProduction(port,Kind.Tank,1)&&port.production.Count==1,
+                "Manual orders take precedence");
+            Advance(match,manual.Duration);
+            Check(port.production.Count==1&&port.production[0].kind==Kind.Tank,"Resume after manual queue");
+            port.ResetDefense();
+            Check(port.autoProduction.Count==0&&port.production.Count==0,"Capture clears auto-production");
+
+            var cycle=Empty();
+            var a=cycle.Bases[0];
+            var b=cycle.Bases[1];
+            a.gold=price;
+            b.gold=0;
+            cycle.SetAutoProduction(a,Kind.Infantry,1);
+            cycle.SetAutoProduction(a,Kind.Tank,1);
+            cycle.SetAutoProduction(a,Kind.Medic,1);
+            cycle.SetAutoProduction(b,Kind.AA,1);
+            Check(a.autoProduction.Next==Kind.Tank&&b.autoProduction.Next==Kind.AA,"Independent rotations");
+            Advance(cycle,duration);
+            a.gold=Rules.Get(Kind.Tank).cost-a.Income;
+            Advance(cycle,Battle.Hz-1);
+            Check(a.production.Count==0&&a.autoProduction.Next==Kind.Tank,"Wait for the tank despite affordable medic");
+            cycle.Tick();
+            foreach(var expected in new[]{Kind.Tank,Kind.Medic,Kind.Infantry,Kind.Tank})
+            {
+                Check(a.production.Count==1&&a.production[0].kind==expected,"Round robin "+expected);
+                a.gold=a.SpendableLimit;
+                Advance(cycle,a.production[0].Duration);
+            }
+            Check(a.autoProduction.Next==Kind.Infantry,"Wrapped after medic");
+            cycle.SetAutoProduction(a,Kind.Tank,1,false);
+            cycle.SetAutoProduction(a,Kind.Tank,1);
+            Check(a.autoProduction.IndexOf(Kind.Tank)==2&&a.autoProduction.Next==Kind.Tank,"Re-add at tail");
+            cycle.SetAutoProduction(a,Kind.Tank,1,false);
+            Check(a.autoProduction.Next==Kind.Infantry,"Removing next wraps to first");
+
+            var edit=Empty();
+            var site=edit.Bases[0];
+            edit.SetAutoProduction(site,Kind.Tank,1);
+            edit.SetAutoProduction(site,Kind.Medic,1);
+            edit.SetAutoProduction(site,Kind.Infantry,1);
+            var paid=site.production[0];
+            int funds=site.gold;
+            Check(!edit.ReorderAutoProduction(site,Kind.Medic,Kind.Tank,2)&&
+                !edit.ReorderAutoProduction(site,Kind.Infantry,Kind.Frigate,1)&&
+                !edit.ReorderAutoProduction(site,Kind.Medic,Kind.Medic,1),"Reject foreign and invalid drags");
+            Check(edit.ReorderAutoProduction(site,Kind.Infantry,Kind.Tank,1)&&
+                site.autoProduction.IndexOf(Kind.Infantry)==0&&site.autoProduction.IndexOf(Kind.Tank)==1&&
+                site.autoProduction.IndexOf(Kind.Medic)==2,"Insertion shifts intervening units");
+            Check(edit.ReorderAutoProduction(site,Kind.Infantry,Kind.Medic,1)&&
+                site.autoProduction.Next==Kind.Medic&&site.autoProduction.IndexOf(Kind.Infantry)==2,"Move to last slot");
+            Check(edit.ReorderAutoProduction(site,Kind.Infantry,Kind.Medic,1)&&site.autoProduction.Next==Kind.Infantry&&
+                site.gold==funds&&site.production.Count==1&&site.production[0]==paid,"Move into the next turn without spending");
+            Advance(edit,paid.Duration);
+            Check(site.production.Count==1&&site.production[0].kind==Kind.Infantry&&site.autoProduction.Next==Kind.Medic,
+                "Production follows the edited cycle");
+        }
+
+        static void AutoQuantities()
+        {
+            var m=Empty();
+            var b=m.Bases[0];
+            b.tier=3;
+            b.gold=Rules.Get(Kind.Infantry).cost;
+            var cycle=b.autoProduction;
+            foreach(var k in new[]{Kind.Infantry,Kind.Tank,Kind.AA})Check(m.SetAutoProduction(b,k,1),"Register "+k);
+            Check(!m.ChangeAutoQuantity(b,Kind.AA,-1,1)&&!m.ChangeAutoQuantity(b,Kind.Tank,1,2)&&
+                !m.ChangeAutoQuantity(b,Kind.Medic,1,1)&&!m.ChangeAutoQuantity(b,Kind.Tank,100,1),"Reject invalid quantities");
+            m.ChangeAutoQuantity(b,Kind.Infantry,1,1);
+            m.ChangeAutoQuantity(b,Kind.Infantry,1,1);
+            m.ChangeAutoQuantity(b,Kind.Tank,1,1);
+            Check(b.gold==0&&cycle.Issued(Kind.Infantry)==1,"Immediate payment counts toward infantry batch");
+            for(int round=0;round<2;round++)
+            foreach(var kind in new[]{Kind.Infantry,Kind.Infantry,Kind.Infantry,Kind.Tank,Kind.Tank,Kind.AA})
+            {
+                Check(b.production.Count==1&&b.production[0].kind==kind,"3/2/1 rotation "+round+" "+kind);
+                m.FinishTestProduction(b);
+                m.Units.Clear();
+                b.gold=0;
+                var waiting=cycle.Next.Value;
+                int done=cycle.Issued(waiting);
+                m.Tick();
+                Check(cycle.Next==waiting&&cycle.Issued(waiting)==done&&b.production.Count==0,"Wait without skipping");
+                b.gold=b.SpendableLimit;
+                m.Tick();
+            }
+            Check(cycle.Issued(Kind.Infantry)==1,"Start third rotation");
+            cycle.Move(Kind.Infantry,Kind.Tank);
+            Check(cycle.Next==Kind.Tank&&cycle.Quantity(Kind.Tank)==2&&cycle.Issued(Kind.Tank)==0,"Do not transfer partial batch");
+            cycle.Advance();cycle.Advance();cycle.Advance();
+            Check(cycle.Next==Kind.Infantry&&cycle.Issued(Kind.Infantry)==2,"Resume moved partial batch");
+            cycle.ChangeQuantity(Kind.Infantry,-1);
+            Check(cycle.Next==Kind.AA,"Shortened batch already paid");
+            cycle.Set(Kind.Infantry,false);cycle.Set(Kind.Infantry,true);
+            Check(cycle.Quantity(Kind.Infantry)==1&&cycle.Issued(Kind.Infantry)==0,"Re-register at default quantity");
+            for(int i=1;i<ProductionCycle.MaxQuantity;i++)cycle.ChangeQuantity(Kind.AA,1);
+            Check(!cycle.ChangeQuantity(Kind.AA,1)&&cycle.Quantity(Kind.AA)==ProductionCycle.MaxQuantity,"Quantity limit");
+        }
+
+        static void AutoProductionPause()
+        {
+            var m=Empty();
+            var a=m.Bases[0];
+            var b=m.Bases[1];
+            var cycle=a.autoProduction;
+            a.gold=a.SpendableLimit;
+            b.gold=b.SpendableLimit;
+            Check(!m.SetAutoProductionPaused(a,true,1),"Cannot pause an empty list");
+            m.SetAutoProduction(a,Kind.Infantry,1);
+            m.ChangeAutoQuantity(a,Kind.Infantry,1,1);
+            m.ChangeAutoQuantity(a,Kind.Infantry,1,1);
+            m.SetAutoProduction(a,Kind.Tank,1);
+            m.ChangeAutoQuantity(a,Kind.Tank,1,1);
+            m.SetAutoProduction(b,Kind.Infantry,1);
+            var paid=a.production[0];
+            Check(!m.SetAutoProductionPaused(a,true,2)&&m.SetAutoProductionPaused(a,true,1)&&
+                cycle.Paused&&a.production[0]==paid&&!b.autoProduction.Paused,"Pause only the owned base");
+            Advance(m,paid.Duration);
+            Check(a.built==1&&a.production.Count==0&&b.built==1&&b.production.Count==1,"Finish paid work and keep other bases active");
+            m.SetAutoProduction(b,Kind.Infantry,1,false);
+            a.gold=a.SpendableLimit;
+            m.SetAutoProduction(a,Kind.AA,1);
+            Check(a.production.Count==0&&a.gold==a.SpendableLimit&&cycle.Paused,"Editing a paused cycle cannot buy units");
+            var manual=m.QueueProduction(a,Kind.Infantry,1);
+            Check(manual!=null,"Manual recruitment during pause");
+            Advance(m,manual.Duration+Battle.Hz);
+            Check(a.built==2&&a.production.Count==0&&cycle.Next==Kind.Infantry&&cycle.Issued(Kind.Infantry)==1&&
+                cycle.Quantity(Kind.Infantry)==3&&cycle.Quantity(Kind.Tank)==2&&cycle.IndexOf(Kind.Tank)==1&&
+                cycle.IndexOf(Kind.AA)==2,"Preserve order and partial batch through manual production");
+            a.gold=0;
+            Check(m.SetAutoProductionPaused(a,false,1)&&!cycle.Paused&&a.production.Count==0,"Resume waits for funds");
+            a.gold=a.SpendableLimit;
+            m.Tick();
+            Check(a.production.Count==1&&cycle.Issued(Kind.Infantry)==2,"Continue at the second infantry");
+            m.SetAutoProductionPaused(a,true,1);
+            Advance(m,paid.Duration);
+            a.gold=a.SpendableLimit;
+            Check(m.SetAutoProductionPaused(a,false,1)&&a.production.Count==1&&a.production[0].kind==Kind.Infantry&&
+                cycle.Next==Kind.Tank,"One infantry left before the tank");
+            m.SetAutoProductionPaused(a,true,1);
+            a.ResetDefense();
+            Check(!cycle.Paused&&cycle.Count==0,"Capture clears pause");
+        }
+
         static void ProductionTiming()
         {
+            AutoProductionTiming();
+            AutoQuantities();
+            AutoProductionPause();
             for(Kind k=Kind.Infantry;k<Kind.Count;k++)
             {
                 if(!Rules.Deployable(k))continue;
@@ -4969,6 +5159,7 @@ namespace Coast
             ReadyProductionFirst();
             ProductionDuringUpgrades();
             ProductionTiming();
+            FirstPier();
             CampaignLevels();
             Tiers();
             TimedUpgrades();

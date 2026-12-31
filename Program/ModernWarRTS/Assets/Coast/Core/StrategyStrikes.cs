@@ -53,7 +53,7 @@ namespace Coast
                 site==null||site.team!=team||!Bases.Contains(site)||site.HP==0||site.held>0||
                 site.tier<MissileStrike.Tier(tactical))return "발사 가능한 아군 기지를 선택하세요.";
             if(StrikeWait(team)>0)return "미사일 재장전 중";
-            if(site.gold<MissileStrike.Cost(tactical))return "기지 자금 부족";
+            if(site.Budget<MissileStrike.Cost(tactical))return "기지 자금 부족";
             return null;
         }
 
@@ -66,7 +66,7 @@ namespace Coast
                 Error="시야 안의 목표를 선택하세요.";
                 return false;
             }
-            site.gold-=MissileStrike.Cost(tactical);
+            if(!site.UnlimitedFunds)site.gold-=MissileStrike.Cost(tactical);
             strikes.Add(new MissileStrike(team,site.tile,target,tactical,Ticks));
             return true;
         }

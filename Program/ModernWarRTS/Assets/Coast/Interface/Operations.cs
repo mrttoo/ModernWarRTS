@@ -10,6 +10,7 @@ namespace Coast
         Front front;
         Texture2D titleLogo;
         float openedAt;
+        bool suggestCampaign;
         float Left=>(ui.W-1600)*.5f;
         float Age=>view.Clock-openedAt;
 
@@ -19,6 +20,7 @@ namespace Coast
             if(audioOpen)CloseAudio();
             languageOpen=false;
             front=screen;
+            suggestCampaign=screen==Front.Title&&(testing||(PlayerPrefs.GetInt(BunkoonSteam.Key(LessonKey),0)&1)==0);
             if(screen==Front.Chapters)ScanChapters();
             quitPrompt=false;
             toast=null;
@@ -175,8 +177,10 @@ namespace Coast
             }
             Mode(SurvivalKey,GameText.T("서바이벌"),GameText.T("멀티플레이  ·  2~4인"),Skin.Red,false);
             ui.Button(StoryKey,BunkoonSteam.Text("story_play"),()=>OpenStories(false),Skin.Cobalt,24,White);
-            if(BunkoonSteam.Enabled)ui.Button(StoreKey,BunkoonSteam.Text("store"),()=>OpenFront(Front.Store),Skin.Panel,25,Aqua);
+            if(BunkoonSteam.ShowStore)ui.Button(StoreKey,BunkoonSteam.Text("store"),()=>OpenFront(Front.Store),Skin.Panel,25,Aqua);
             Mode(TrainingKey,GameText.T("훈련"),GameText.T("나  +  봇 3명"),Skin.Cobalt,true);
+            if(suggestCampaign&&!languageOpen&&t>.55f)
+                TapHint(new Vector2(play.xMax-67,play.center.y+16),t);
             LanguageMenu();
         }
         void Disc(float x,float y,float d,Color color)=>ui.Panel(Mid(x,y,d,d),Skin.Disc,color);

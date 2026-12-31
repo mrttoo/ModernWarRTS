@@ -128,6 +128,8 @@ namespace Coast
             }
             PhaseEnded?.Invoke("fire");
             foreach(var b in Bases)Settle(b);
+            // Apply income and ownership changes before recurring purchases.
+            foreach(var b in Bases)if(b.autoProduction.Count>0)TryAutoProduction(b);
             if(Survival)CheckSurvival();
             RefreshVision();
             // Check the final sight picture, including observers lost during this volley.

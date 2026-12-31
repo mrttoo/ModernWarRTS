@@ -24,6 +24,9 @@ namespace Coast
             if(level<1||level>MaxDifficulty)throw new ArgumentOutOfRangeException(nameof(level));
             var match=CreateSurvival(4,1,(1<<2)|(1<<3)|(1<<4));
             match.TrainingLevel=level;
+#if UNITY_EDITOR
+            foreach(var b in match.Bases)b.editorPlayer=match.LocalTeam;
+#endif
             foreach(var b in match.Bases)b.difficultyLevel=level;
             return match;
         }

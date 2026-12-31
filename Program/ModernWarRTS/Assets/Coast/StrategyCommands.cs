@@ -27,6 +27,42 @@ namespace Coast
         float lastRecallTime;
         const float GroupDoubleTap=.35f;
 
+        // Keep the keyboard alternatives taught by this step, without letting
+        // unrelated commands replace the selection or change the camera.
+        bool LessonKeys(Keyboard kb)
+        {
+            if(kb.f1Key.wasPressedThisFrame){EndLesson();return true;}
+            if(kb.escapeKey.wasPressedThisFrame){RepeatLessonHint();return true;}
+            if(pressed||kb.altKey.isPressed)return false;
+            bool ctrl=kb.ctrlKey.isPressed,shift=kb.shiftKey.isPressed;
+            var step=LessonAction;
+            for(int n=1;n<=9;n++)
+            {
+                if(!kb[Key.Digit1+(n-1)].wasPressedThisFrame&&!kb[Key.Numpad0+n].wasPressedThisFrame)continue;
+                if(ctrl&&!shift&&(step==Drill.BindBase&&ShowProduction||
+                    step==Drill.BindUnit&&squad?.kind==Kind.Infantry&&squad.team==LocalSide&&n!=lessonBaseKey))
+                    AssignControlGroup(n);
+                else if(!ctrl&&!shift&&(step==Drill.RecallBase&&n==lessonBaseKey||step==Drill.RecallUnit&&n==lessonUnitKey))
+                    RecallControlGroup(n);
+                else RepeatLessonHint();
+                return true;
+            }
+            if(lessonInput!=LessonInput.Tap||ctrl)return false;
+            if(shift)
+            {
+                if(step!=Drill.Undo||!kb.sKey.wasPressedThisFrame||workshop!=lessonHome||!ShowProduction)return false;
+                UndoProductionRally();
+            }
+            else if(kb.spaceKey.wasPressedThisFrame&&lessonTarget==StrategyRunKey)ToggleOrders();
+            else if(kb.cKey.wasPressedThisFrame&&lessonTarget==CameraKey)ToggleView();
+            else if(kb.aKey.wasPressedThisFrame&&lessonTarget==AttackMoveKey)ArmAttackMove();
+            else if(kb.hKey.wasPressedThisFrame&&lessonTarget==HoldPositionKey)HoldSquadPosition();
+            else if(kb.pKey.wasPressedThisFrame&&lessonTarget==PatrolKey)ArmPatrol();
+            else if(kb.homeKey.wasPressedThisFrame&&lessonTarget==OverviewKey)OverviewMap();
+            else return false;
+            return true;
+        }
+
         void ResetControlGroups()
         {
             System.Array.Clear(controlGroups,0,controlGroups.Length);
@@ -516,7 +552,7 @@ namespace Coast
         bool HasDragSource=>group!=Selection.None||strategyDrag!=null||dragBase!=null;
         void StrategyMove(Vector2 p)
         {
-            if(!CanCommand)return;
+            if(!CanCommand||GuidedPlay&&lessonInput!=LessonInput.Drag)return;
             if(radarPress){view.CenterMap(RadarPosition(p));return;}
             if(!boardPress&&!groupButton)return;
             if(!dragging)

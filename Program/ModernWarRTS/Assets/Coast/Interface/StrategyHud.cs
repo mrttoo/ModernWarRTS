@@ -36,6 +36,7 @@ namespace Coast
         Rect StrategyPauseKey=>R(ui.W-169,12,152,54);
         Rect StrategySpeedKey=>R(ui.W-268,12,90,54);
         Rect StrategyRunKey=>R(ui.W-444,12,167,54);
+        Rect OverviewKey=>R(347,37,157,34);
         Rect ArmyKey=>R(OrdersX-425,94,171,54);
         Rect BasesKey=>R(OrdersX-247,94,171,54);
         Rect HelpKey=>R(OrdersX-69,94,54,54);
@@ -435,7 +436,7 @@ namespace Coast
                         GameText.F($"정지한 보병 회피율 {tile.CoverPercent}%   ·   아군과 적군 모두 사용"),Aqua),
                 GroundType.Plain when strategy.BaseHealthEnabled&&tile?.site is StrategyBase site&&
                     site.team!=0&&hit==null&&strategy.Visible(tile)=>
-                    (site.port?GameText.T("항구"):GameText.T("기지"),$"T{site.tier}  {GameText.T(site.name)}    ·    HP {site.HP} / {site.MaxHP}    ·    {site.gold} G",EnemySide(site.team)?Salmon:Aqua),
+                    (site.port?GameText.T("항구"):GameText.T("기지"),$"T{site.tier}  {GameText.T(site.name)}    ·    HP {site.HP} / {site.MaxHP}    ·    {BaseFundsText(site)}",EnemySide(site.team)?Salmon:Aqua),
                 _=>(GameText.T("평지"),GameText.F($"지상 부대 이동 속도 {conditions.Speed}%    ·    엄폐 없음"),Hex(0xD6F787))
             };
             if(tile==null)
@@ -482,15 +483,18 @@ namespace Coast
                 ui.Label(eta,GameText.F($"이동 약 {view.RouteTicks/(float)Battle.Hz:0.0}초"),18,Amber);
             }
         }
-        void DrawSelectionBox(int count,Rect area)
+        void SelectionFrame(Rect r,Color ink)
         {
-            var r=selectionBox;
             ui.Fill(r,Hex(0x22B9FF,.17f));
-            var ink=boxMode==BoxMode.Add?Amber:Aqua;
             ui.Fill(R(r.x,r.y,r.width,2),ink);
             ui.Fill(R(r.x,r.yMax-2,r.width,2),ink);
             ui.Fill(R(r.x,r.y,2,r.height),ink);
             ui.Fill(R(r.xMax-2,r.y,2,r.height),ink);
+        }
+        void DrawSelectionBox(int count,Rect area)
+        {
+            var ink=boxMode==BoxMode.Add?Amber:Aqua;
+            SelectionFrame(selectionBox,ink);
             // Keep the count outside the selected area even when dragging up and left.
             float x=Clamp(previousPoint.x+(previousPoint.x<press.x?-160:14),6,area.xMax-153);
             float y=Clamp(previousPoint.y+(previousPoint.y<press.y?-54:14),area.yMin+4,area.yMax-46);
@@ -663,7 +667,7 @@ namespace Coast
                 {
                     if(strategy.TiersEnabled)ui.Label(R(tag.x,tag.y-1,24,25),$"T{b.tier}",14,Amber);
                     else ui.Panel(Mid(tag.x+13,tag.center.y,18,18),Skin.Coin);
-                    ui.Label(R(tag.x+21,tag.y-1,52,25),$"{b.gold} G",16);
+                    ui.Label(R(tag.x+21,tag.y-1,52,25),BaseFundsText(b),16);
                     if(strategy.BaseHealthEnabled)
                         ui.Meter(R(tag.x-1,tag.yMax,tag.width+2,9),b.HP/(float)b.MaxHP,EnemySide(b.team));
                     else ui.Fill(R(tag.x,tag.yMax-3,tag.width*b.gold/b.Capacity,3),EnemySide(b.team)?Salmon:Aqua);
@@ -788,7 +792,7 @@ namespace Coast
             if(strategy.Story!=null)GoalHeader(strategy.Story);
             else ui.Label(R(270,4,329,32),GameText.T("적 기지를 모두 점령하세요"),19,Amber);
             ui.Button(R(285,37,56,34),"−",()=>view.ZoomMap(.75f,CampaignArea.center,ui),Skin.Card,21);
-            ui.Button(R(347,37,157,34),GameText.F($"전체 보기  {view.CameraZoom:0.0}×"),OverviewMap,Skin.Card,16);
+            ui.Button(OverviewKey,GameText.F($"전체 보기  {view.CameraZoom:0.0}×"),OverviewMap,Skin.Card,16);
             ui.Button(R(510,37,56,34),"+",()=>view.ZoomMap(1.33f,CampaignArea.center,ui),Skin.Card,21);
             float cx=ui.W*.5f;
             void CountBases(float x,bool red)
@@ -866,8 +870,11 @@ namespace Coast
             ui.Label(over?Mid(cx,cy-191,660,88):Mid(cx,cy-378,740,66),GameText.F($"{title}  ·  {strategy.CampaignLevel}단계"),46,over&&!strategy.Won?Salmon:Amber);
             if(over)
             {
-                if(strategy.Won)DrawVictoryRecord(cx,cy-6,false);
-                else ui.Panel(Mid(cx,cy-64,139,139),Skin.Skull);
+                if(!strategy.Won)ui.Panel(Mid(cx,cy-64,139,139),Skin.Skull);
+#if UNITY_EDITOR
+                else if(PreviewAllStages)ui.Label(Mid(cx,cy-6,698,52),"전체 해금 테스트  ·  진행 기록 저장 안 함",24,Aqua);
+#endif
+                else DrawVictoryRecord(cx,cy-6,false);
                 ui.Label(Mid(cx,cy+(strategy.Won?50:36),698,50),strategy.Story!=null?GoalResult(strategy.Story):strategy.Won?GameText.T("적의 마지막 기지를 점령했습니다."):GameText.T("모든 아군 기지를 잃었습니다."),27);
                 ui.Label(Mid(cx,cy+98,710,48),GameText.F($"{ClearClock(strategy.Ticks)}     ·     확보한 기지 {strategy.Owned(1)}     ·     격파 {strategy.Kills}     ·     손실 {strategy.Losses}"),22,Grey);
                 DrawClearTimes(cx,cy+157,720,strategy.CampaignLevel);
@@ -883,7 +890,7 @@ namespace Coast
                     ui.Button(StrategyHomeKey,BunkoonSteam.Text("story_play"),LeaveStrategy,Skin.Card);
                     ui.Button(StrategyRetryKey,GameText.T("다시 도전"),RepeatMission,Skin.Card);
                     bool advance=strategy.Won&&CanPlay(chapter+1);
-                    ui.Button(StrategyResumeKey,advance?string.Format(BunkoonSteam.Text("story_next"),chapter+1):BunkoonSteam.Text(chapter==StoryBook.Total&&strategy.Won?"story_complete":chapter==StoryBook.Free&&!BunkoonSteam.Owns(Pack.Story)?"story_unlock":"story"),
+                    ui.Button(StrategyResumeKey,advance?string.Format(BunkoonSteam.Text("story_next"),chapter+1):BunkoonSteam.Text(chapter==StoryBook.Total&&strategy.Won?"story_complete":chapter==StoryBook.Free&&!FullStoryAccess?"story_unlock":"story"),
                         advance?()=>BriefStory(chapter+1):LeaveStrategy,Skin.Gold,20);
                     return;
                 }

@@ -74,6 +74,7 @@ namespace Coast
         int CampaignRetryLevel=>strategy.CampaignLevel+(strategy.Won?1:-1);
         void OpenCampaign()
         {
+            BunkoonSteam.Mark(Milestone.CAMPAIGN_OPEN);
             clearedMissions=testing?0:PlayerPrefs.GetInt(BunkoonSteam.Key(ClearKey),0);
             // Older saves have clear flags but no reliable per-operation difficulty.
             if(!testing)for(int i=0;i<bestLevels.Length;i++)
@@ -85,6 +86,7 @@ namespace Coast
             if(InStory){BriefStory(chapter);return;}
             briefing=true;
             StartStrategy(Mathf.Clamp(index,0,TheaterOperation.All.Length-1));
+            if(strategy.mission==0)BunkoonSteam.Mark(Milestone.M1_BRIEF);
             campaignLevel=SuggestedLevel(strategy.mission);
             tutorialEnabled=!testing&&strategy.mission<Lessons.Length&&
                 (PlayerPrefs.GetInt(BunkoonSteam.Key(LessonKey),0)&(1<<strategy.mission))==0;
@@ -94,18 +96,19 @@ namespace Coast
         void AcceptMission()
         {
             if(InStory&&!CanPlay(chapter)){LeaveStrategy();return;}
+            TrackMissionStart();
             if(strategy.Ticks==0)strategy.SetCampaignLevel(campaignLevel);
             briefing=false;
             sound.SilenceRadio();
             OverviewMap();
             view.StrategyCamera(ui,CampaignArea);
-            if(InStory)
+            if(InStory&&!PreviewAllStages)
             {
                 BunkoonSteam.Progress.storyActiveMission=chapter;
                 SaveProgress();
                 SaveStoryBattle();
             }
-            else if(!testing)
+            else if(!testing&&!PreviewAllStages)
             {
                 PlayerPrefs.SetInt(BunkoonSteam.Key(MissionKey),strategy.mission);
                 PlayerPrefs.Save();
@@ -152,6 +155,7 @@ namespace Coast
 
         void StartStrategy(int index,StrategyMatch match=null)
         {
+            TrackMissionEnd();
             resultBestLevel=0;
             newRecord=false;
             newTimeRecord=timeAwardPlayed=false;
@@ -195,6 +199,7 @@ namespace Coast
         }
         void LeaveStrategy()
         {
+            TrackMissionEnd();
             SaveStoryBattle();
             bool story=InStory;
             chapter=0;
@@ -214,6 +219,7 @@ namespace Coast
         }
         void OnCapture(StrategyBase site)
         {
+            TrackCapture(site);
             bool lost=ownedSites.Remove(site);
             if(site.team==LocalSide)ownedSites.Add(site);
             if(site.team!=LocalSide)
@@ -262,28 +268,31 @@ namespace Coast
             if(InStory&&strategy.Ticks>=nextStorySave&&!strategy.Finished)SaveStoryBattle();
             if(strategy.Finished)
             {
-                if(!InStory||CanPlay(chapter))
-                    ResolveClearTimes(strategy.CampaignLevel,CampaignTimeScope);
-                if(strategy.Won)
-                    SetVictoryRecord(strategy.CampaignLevel,InStory?BunkoonSteam.Progress.BestStoryLevel(chapter):bestLevels[strategy.mission]);
-                if(InStory)FinishStory();
-                else if(strategy.Won)
-                {
-                    int index=strategy.mission;
-                    bestLevels[index]=Mathf.Max(bestLevels[index],strategy.CampaignLevel);
-                    clearedMissions|=1<<index;
-                    if(!testing)
-                    {
-                        PlayerPrefs.SetInt(BestLevelKey(index),bestLevels[index]);
-                        PlayerPrefs.SetInt(BunkoonSteam.Key(ClearKey),clearedMissions);
-                        PlayerPrefs.SetInt(BunkoonSteam.Key(MissionKey),NextMission);
-                        PlayerPrefs.Save();
-                    }
-                }
+                TrackMissionEnd();
+                SaveCampaignResult();
                 CancelGesture();
                 sound.Result(strategy.Won);
                 toast=null;
             }
+        }
+        void SaveCampaignResult()
+        {
+            // Clearing a late story chapter in preview must not credit all earlier chapters.
+            if(PreviewAllStages)return;
+            if(!InStory||CanPlay(chapter))
+                ResolveClearTimes(strategy.CampaignLevel,CampaignTimeScope);
+            if(strategy.Won)
+                SetVictoryRecord(strategy.CampaignLevel,InStory?BunkoonSteam.Progress.BestStoryLevel(chapter):bestLevels[strategy.mission]);
+            if(InStory){FinishStory();return;}
+            if(!strategy.Won)return;
+            int index=strategy.mission;
+            bestLevels[index]=Mathf.Max(bestLevels[index],strategy.CampaignLevel);
+            clearedMissions|=1<<index;
+            if(testing)return;
+            PlayerPrefs.SetInt(BestLevelKey(index),bestLevels[index]);
+            PlayerPrefs.SetInt(BunkoonSteam.Key(ClearKey),clearedMissions);
+            PlayerPrefs.SetInt(BunkoonSteam.Key(MissionKey),NextMission);
+            PlayerPrefs.Save();
         }
         void ToggleStrategyPause()
         {
@@ -373,8 +382,9 @@ namespace Coast
             if(!CanCommand||site?.team!=LocalSide||!site.Upgrading||
                !(ShowProduction&&workshop==site||group==Selection.Bases&&pickedBases.Contains(site)))return;
             if(RemotePlayer){lan.CancelUpgrade(site,mode);OrderRadio("Received");return;}
+            int planned=site.PlannedTier;
             int refund=strategy.CancelUpgrade(site,LocalSide,mode);
-            if(refund<=0)return;
+            if(site.PlannedTier==planned)return;
             Notice(mode==UpgradeCancel.All?GameText.F($"업그레이드 취소   ·   {refund} G 환불"):
                 GameText.Display(StrategyMatch.UpgradeCancelReceipt(mode,1,refund)));
             OrderRadio("CancelBuild");
@@ -611,7 +621,11 @@ namespace Coast
                     view.StopStrikeCamera();
                 return;
             }
-            if(kb!=null)
+            if(GuidedPlay)
+            {
+                if(kb!=null&&LessonKeys(kb))return;
+            }
+            else if(kb!=null)
             {
                 if(lan==null&&!briefing&&!strategy.Finished&&!SurvivalOver&&!confirmDisband&&!confirmExit&&
                     (kb.f2Key.wasPressedThisFrame||kb.f3Key.wasPressedThisFrame))
@@ -627,7 +641,7 @@ namespace Coast
                 }
                 if(kb.escapeKey.wasPressedThisFrame)
                 {
-                    if(queueSite!=null||TargetingPoint||DrawingBox||radarPress)CancelGesture();else Back();
+                    if(queueSite!=null||cycleSite!=null||TargetingPoint||DrawingBox||radarPress)CancelGesture();else Back();
                     return;
                 }
                 if(briefing)
@@ -672,15 +686,15 @@ namespace Coast
                     }
                 }
             }
-            if(HandlePinch())return;
+            if(!GuidedPlay&&HandlePinch())return;
             var pointer=Pointer.current;
             if(pointer==null)return;
             ui.pointer=ui.ScreenPoint(pointer.position.ReadValue());
-            ui.down=pointer.press.isPressed;
-            if(pointer is Mouse mouse&&Application.isFocused&&!mouse.leftButton.isPressed&&
+            ui.down=pointer.press.isPressed&&(!GuidedPlay||pressed);
+            if(!GuidedPlay&&pointer is Mouse mouse&&Application.isFocused&&!mouse.leftButton.isPressed&&
                 !mouse.middleButton.isPressed&&!mouse.rightButton.isPressed&&mouse.scroll.ReadValue().y==0)
                 ScrollAtEdge(ui.pointer,Time.unscaledDeltaTime);
-            if(CanCommand&&!DrawingBox&&Mouse.current!=null&&OnBoard(ui.pointer))
+            if(!GuidedPlay&&CanCommand&&!DrawingBox&&Mouse.current!=null&&OnBoard(ui.pointer))
             {
                 float wheel=Mouse.current.scroll.ReadValue().y;
                 if(wheel!=0)view.ZoomMap(wheel>0?1.23f:1/1.23f,ui.pointer,ui);
@@ -695,9 +709,11 @@ namespace Coast
             {
                 bool selectKind=pointer is Mouse&&kb?.ctrlKey.isPressed==true;
                 var box=pointer is Mouse?(!selectKind&&kb?.shiftKey.isPressed==true?BoxMode.Add:BoxMode.Replace):BoxMode.None;
+                if(box==BoxMode.None&&tutorialActive&&LessonAction==Drill.SelectGroup)box=BoxMode.Replace;
                 Press(ui.pointer,box,selectKind);
             }
-            if(pressed&&queueSite!=null)MoveQueueCard(ui.pointer);
+            if(pressed&&cycleSite!=null)MoveCycleCard(ui.pointer);
+            else if(pressed&&queueSite!=null)MoveQueueCard(ui.pointer);
             else if(pressed&&button==null)StrategyMove(ui.pointer);
             if(pressed&&pointer.press.wasReleasedThisFrame)Release(ui.pointer);
         }
@@ -827,11 +843,44 @@ namespace Coast
                 removed==1?GameText.T("해당 지점의 예약만 취소했습니다."):GameText.F($"해당 지점의 예약 {removed}건을 취소했습니다."));
             sound.Beacon(false);
         }
+        void ToggleAutoProduction(Kind kind)
+        {
+            bool enable=workshop.autoProduction.IndexOf(kind)<0;
+            if(RemotePlayer&&(!lan.SupportsAutoProduction||enable&&workshop.autoProduction.Count>0&&!lan.SupportsProductionCycle)||
+                !strategy.Available(kind))
+            {
+                Notice(GameText.T("서버와 모든 참가자에게 최신 버전이 필요합니다."));
+                return;
+            }
+            if(enable&&Rules.Sea(kind)&&!workshop.port){Notice(GameText.T("함정은 항구에서만 생산합니다."));return;}
+            if(RemotePlayer)lan.SetAutoProduction(workshop,kind,enable);
+            else if(!strategy.SetAutoProduction(workshop,kind,LocalSide,enable))
+            {
+                Notice(GameText.Display(strategy.ProductionCheck(workshop,kind,LocalSide,out _)));
+                return;
+            }
+            sound.Click();
+            Notice(GameText.T(Rules.Name(kind))+"   ·   "+GameText.T(enable?"자동생산 켜짐":"자동생산 꺼짐"));
+        }
+
         void StrategyRightClick(Vector2 point,bool append=false)
         {
-            if(queueSite!=null||TargetingPoint||DrawingBox||radarPress){CancelGesture();return;}
+            if(GuidedPlay)
+            {
+                if(!LessonRightClick(point,append)){RepeatLessonHint();return;}
+                point=lessonTarget.center;
+                lessonRetryUntil=0;
+            }
+            if(queueSite!=null||cycleSite!=null||TargetingPoint||DrawingBox||radarPress){CancelGesture();return;}
             CancelGesture();
             if(!CanCommand)return;
+            if(ShowProduction&&!append)
+                for(int i=0;i<Arsenal.Length;i++)
+                    if(StrategyShopKey(i).Contains(point))
+                    {
+                        ToggleAutoProduction(Arsenal[i]);
+                        return;
+                    }
             if(append&&(RallySelected||squad?.team==LocalSide)&&
                 WaypointAt(point,OnBoard(point)?TargetAt(point,out _):null) is StrategyTile waypoint)
             {

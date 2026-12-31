@@ -8,6 +8,14 @@ namespace Coast
         // Normalized icon space, with the same enamel, gold and ivory as the models.
         static Color Decoration(Skin skin,float x,float y)
         {
+            if(skin==Skin.Finger)return Glove(x,y);
+            if(skin==Skin.RightMouse||skin==Skin.LeftMouse)
+            {
+                float rim=.91f-Sqrt(x*x+Pow(Max(0,Abs(y)-.32f)*1.5f,2));
+                if(rim<0)return Color.clear;
+                if(rim<.13f||Abs(y-.1f)<.065f||y>0&&Abs(x)<.075f)return Navy;
+                return y>.1f&&(x>0)==(skin==Skin.RightMouse)?Amber:White;
+            }
             float u=Abs(x),v=Abs(y);
             if(skin==Skin.Fade)return new Color(1,1,1,SmoothStep(1,0,(x+.35f)/1.35f));
             if(skin==Skin.Disc||skin==Skin.Halo)
