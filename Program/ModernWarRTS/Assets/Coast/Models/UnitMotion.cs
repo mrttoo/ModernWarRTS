@@ -112,7 +112,8 @@ namespace Coast
             {
                 float phase=Repeat(distance/stride+i*MarchOffset,1);
                 float roll=Sin(phase*PI*2)*move;
-                float kick=Kick(age-i*VolleyDelay,.203f);
+                bool medic=kind==Kind.Medic;
+                float kick=medic?0:Kick(age-i*VolleyDelay,.203f);
                 float breath=Sin(time*3.8f+i*2.1f)*(1-move);
                 // The pelvis follows the planted foot. Shoulders counter-rotate
                 // while the stock stays pressed into the shoulder through recoil.
@@ -121,9 +122,17 @@ namespace Coast
                 torsos[i].localPosition=new Vector3(-kick*.009f,hip+.002f*breath,.01f*roll);
                 float lean=-9*move-5*ready+5*kick+breath;
                 torsos[i].localRotation=Quaternion.Euler(3*roll,aim*.46f-6*roll,lean);
-                rifles[i].localPosition=new Vector3(.003f*roll-.019f*kick,.083f+.005f*ready-.006f*move,0);
-                rifles[i].localRotation=Quaternion.Euler(0,4*roll,
-                    -14*move+pitch*ready-lean*.85f+8*kick+1.6f*roll);
+                if(medic)
+                {
+                    rifles[i].localPosition=new Vector3(0,.083f+.002f*roll,0);
+                    rifles[i].localRotation=Quaternion.Euler(0,2*roll,-lean*.4f);
+                }
+                else
+                {
+                    rifles[i].localPosition=new Vector3(.003f*roll-.019f*kick,.083f+.005f*ready-.006f*move,0);
+                    rifles[i].localRotation=Quaternion.Euler(0,4*roll,
+                        -14*move+pitch*ready-lean*.85f+8*kick+1.6f*roll);
+                }
                 for(int j=0;j<2;j++)
                 {
                     int index=i*2+j;

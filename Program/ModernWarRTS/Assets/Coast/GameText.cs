@@ -32,7 +32,7 @@ namespace Coast
             notices.Clear();
             if(index==0)return;
             // Keep these additions separate from the generated controls catalog.
-            foreach(string catalog in new[]{"Steam/Controls","Steam/QueueControls"})
+            foreach(string catalog in new[]{"Steam/Controls","Steam/QueueControls","Steam/WarGuide","Steam/WarWalkthrough"})
             foreach(var line in Resources.Load<TextAsset>(catalog).text.Split('\n'))
             {
                 if(string.IsNullOrEmpty(line))continue;

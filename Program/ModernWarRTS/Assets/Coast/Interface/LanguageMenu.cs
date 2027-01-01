@@ -11,7 +11,7 @@ namespace Coast
         static readonly string[] AutoLanguage={"자동","Automatic","自動","自动","自動","Automático","Automatique","Automatisch","Automático","Automatico","Автоматически","Otomatis"};
         void LanguageMenu()
         {
-            ui.Button(LocaleKey,GameText.Names[GameText.Index]+"  ▾",()=>languageOpen=true,Skin.Panel,20,Aqua);
+            TitleOption(LocaleKey,GameText.Names[GameText.Index]+"  ▾",()=>languageOpen=true,Aqua);
             if(!languageOpen)return;
             ui.Block();
             ui.Fill(R(0,0,ui.W,ui.H),Hex(0x000914,.73f));

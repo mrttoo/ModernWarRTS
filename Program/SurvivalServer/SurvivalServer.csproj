@@ -10,5 +10,6 @@
   <Import Project="Simulation/Simulation.props" />
   <ItemGroup>
     <Compile Include="$(CoastSource)/Network/RankWire.cs" />
+    <Compile Include="$(CoastSource)/War/WarFront*.cs;$(CoastSource)/War/WarData*.cs;$(CoastSource)/War/WarRules*.cs;$(CoastSource)/War/WarCombat*.cs;$(CoastSource)/War/WarOnline*.cs" />
   </ItemGroup>
 </Project>

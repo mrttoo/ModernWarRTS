@@ -1,5 +1,9 @@
 Shader "Coast/Enamel"
 {
+    Properties
+    {
+        [HideInInspector] _WarFill("War map bounce",Range(0,1)) = 0
+    }
     SubShader
     {
         Tags { "RenderType"="Opaque" }
@@ -16,6 +20,7 @@ Shader "Coast/Enamel"
             #include "../Rendering/StandardWind.cginc"
             #include "AutoLight.cginc"
             #include "../Rendering/BattleLight.cginc"
+            #include "../Rendering/WarFog.cginc"
             struct vertex {
                 float4 vertex:POSITION; float3 normal:NORMAL; fixed4 color:COLOR;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
@@ -42,7 +47,7 @@ Shader "Coast/Enamel"
                 TRANSFER_SHADOW(o);
                 return o;
             }
-            half _Dusk;
+            half _Dusk, _WarFill;
             fixed4 frag(varyings i):SV_Target {
                 half3 n=normalize(i.normal), l=normalize(_WorldSpaceLightPos0.xyz);
                 half3 view=normalize(_WorldSpaceCameraPos.xyz-i.world);
@@ -50,6 +55,7 @@ Shader "Coast/Enamel"
                 half d = saturate(dot(n,l));
                 half3 sun = lerp(half3(.82,.77,.68),half3(1.10,.66,.36),_Dusk);
                 half3 fill = lerp(half3(.163,.175,.215),half3(.365,.412,.524), n.y*.5+.5);
+                fill += _WarFill * (1-.82*saturate(n.y)) * half3(.89,.98,1.13);
                 half floorBounce = 1-.31*saturate((.26-i.world.y)*4);
                 half3 lit = i.paint * (fill*floorBounce+sun*d*s);
                 half spec= saturate(dot(n,normalize(l+view)));
@@ -62,7 +68,7 @@ Shader "Coast/Enamel"
                 // Preserve the enamel highlights instead of blowing white top faces out.
                 half3 shoulder=max(0,lit-.78);
                 lit=min(lit,.78)+shoulder/(1+shoulder*3.1);
-                return half4(lit,1);
+                return half4(WarFog(lit,i.world),1);
             }
             ENDCG
         }

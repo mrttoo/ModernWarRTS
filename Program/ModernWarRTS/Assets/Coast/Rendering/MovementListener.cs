@@ -35,14 +35,14 @@ namespace Coast
             readonly bool stern;
             readonly float halfHeight;
 
-            internal BattleListener(Camera cam,Rect viewport,bool shipView)
+            internal BattleListener(Camera cam,Rect viewport,bool shipView,float groundY=0)
             {
                 camera=cam;
                 center=viewport.center;
                 half=viewport.size*.5f;
                 stern=shipView;
                 var ray=cam.ViewportPointToRay(center);
-                focus=stern?cam.transform.position:ray.GetPoint(ray.origin.y/Max(.01f,-ray.direction.y));
+                focus=stern?cam.transform.position:ray.GetPoint((ray.origin.y-groundY)/Max(.01f,-ray.direction.y));
                 // Map zoom changes the visible span, not the camera's altitude.
                 halfHeight=viewport.height*(cam.orthographic?cam.orthographicSize:
                     Vector3.Distance(cam.transform.position,focus)*Tan(cam.fieldOfView*.5f*Deg2Rad));
@@ -61,41 +61,36 @@ namespace Coast
                 float gain=(1-SmoothStep(0,1,(edge-.83f)/.77f))*Min(1.1f,1.32f/(1+.024f*range));
                 return (gain,Clamp(.9f*x,-.95f,.95f));
             }
-        }
 
-        void Hear(StageAudio sound,Actor a,int id,bool moving,float speed,float flightSpeed)
-        {
-            bool boot=a.kind is Kind.Infantry or Kind.Medic;
-            if(boot&&(!moving||a.distance<=a.previousDistance))return;
-            if(!moving&&speed<.01f&&!Rules.Air(a.kind)&&Abs(a.turretRate)<6)return;
-
-            var p=a.T.position;
-            var (gain,pan)=sound.Listener.Sample(p);
-            if(gain<.003f)return;
-            var delta=p-sound.Listener.focus;
-            if(boot)
+            // Match the distance and stagger of the feet in UnitModel.March.
+            internal void Footsteps(StageAudio sound,UnitModel model,Vector3 point,float previous,float distance)
             {
-                for(int i=0;i<a.model.Marchers;i++)
+                if(distance<=previous)return;
+                var (gain,pan)=Sample(point);
+                if(gain<.003f)return;
+                for(int i=0;i<model.Marchers;i++)
                 {
                     float phase=i*UnitModel.MarchOffset;
-                    int step=FloorToInt(2*(a.distance/UnitModel.Stride+phase));
-                    if(step!=FloorToInt(2*(a.previousDistance/UnitModel.Stride+phase)))
+                    int step=FloorToInt(2*(distance/UnitModel.Stride+phase));
+                    if(step!=FloorToInt(2*(previous/UnitModel.Stride+phase)))
                         sound.MarchContact(gain,pan,step,i);
                 }
-                return;
             }
 
-            delta.y=0;
-            var forward=a.T.right;
-            float closing=-Vector3.Dot(delta,forward);
-            float approach=closing/Max(.6f,delta.magnitude);
-            sound.Motion(a.kind,pan,gain,speed,a.turretRate,a.bank,approach);
-            if(a.kind==Kind.Fighter)
+            internal void Vehicle(StageAudio sound,Kind kind,int id,Vector3 p,Vector3 forward,float speed,
+                                  float turretRate,float bank,float flightSpeed)
             {
-                // An orbit can be tangent to the listener at the outer
-                // turn. Time lateral passes to the camera's centreline,
-                // reserving closest-approach timing for head-on flights.
-                var right=cam.transform.right;
+                var (gain,pan)=Sample(p);
+                if(gain<.003f)return;
+                var delta=p-focus;
+                delta.y=0;
+                float closing=-Vector3.Dot(delta,forward);
+                float approach=closing/Max(.6f,delta.magnitude);
+                sound.Motion(kind,pan,gain,speed,turretRate,bank,approach);
+                if(kind!=Kind.Fighter||flightSpeed<=0)return;
+                // Time lateral passes to the camera centreline, head-on passes
+                // to closest approach.
+                var right=camera.transform.right;
                 float lateral=Vector3.Dot(forward,right);
                 float lead=Abs(lateral)>.55f?-Vector3.Dot(delta,right)/lateral:
                     approach>.72f?closing:-1;
@@ -103,6 +98,17 @@ namespace Coast
                 float missSquared=Max(0,delta.sqrMagnitude-closing*closing);
                 sound.FighterPass(id,gain,pan,approach,eta,missSquared);
             }
+        }
+
+        void Hear(StageAudio sound,Actor a,int id,bool moving,float speed,float flightSpeed)
+        {
+            if(a.kind is Kind.Infantry or Kind.Medic)
+            {
+                if(moving)sound.Listener.Footsteps(sound,a.model,a.T.position,a.previousDistance,a.distance);
+                return;
+            }
+            if(!moving&&speed<.01f&&!Rules.Air(a.kind)&&Abs(a.turretRate)<6)return;
+            sound.Listener.Vehicle(sound,a.kind,id,a.T.position,a.T.right,speed,a.turretRate,a.bank,flightSpeed);
         }
     }
 }

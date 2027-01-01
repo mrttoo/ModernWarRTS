@@ -36,6 +36,8 @@ namespace Coast
         public static void ReleaseMeshes()
         {
             ReleaseDetailMeshes();
+            blueRifleman=redRifleman=medicData=null;
+            blueTank=redTank=null;
             foreach(var fabric in new[]{clothMaterial,capeMaterial})
             {
                 if(!fabric)continue;
@@ -144,7 +146,12 @@ namespace Coast
         public void PosePortrait()
         {
             Animate(0,0,0,0,false);
-            if(kind==Kind.Tank)gun.localRotation=Quaternion.Euler(0,0,enemy?4:15);
+            if(kind==Kind.Tank)
+            {
+                var hinge=new Vector3(.21f,.094f,0);
+                gun.localRotation=Quaternion.Euler(0,0,enemy?4:15);
+                gun.localPosition=hinge-gun.localRotation*hinge;
+            }
             if(kind==Kind.Infantry)
             {
                 // A single rifleman's outline stays legible in the small shop tile.

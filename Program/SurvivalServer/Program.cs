@@ -1,10 +1,16 @@
 using Coast;
 using System.Net;
 
+if(args.Contains("--war-test"))
+{
+    Console.WriteLine(await WarTests.RunAsync());
+    return;
+}
 if(args.Contains("--test"))
 {
     Console.WriteLine(RankingTests.Run());
     Console.WriteLine(await AccountTests.RunAsync());
+    Console.WriteLine(await WarTests.RunAsync());
     return;
 }
 var builder=WebApplication.CreateBuilder(args);
@@ -20,6 +26,7 @@ Directory.CreateDirectory(data);
 using var exclusive=new FileStream(Path.Combine(data,"run.lock"),FileMode.OpenOrCreate,FileAccess.Write,FileShare.None);
 var hub=new MatchHub(data);
 var accounts=new AccountGateway(data,hub);
+var war=new WarGateway(data);
 var app=builder.Build();
 var stop=app.Lifetime.ApplicationStopping;
 app.UseWebSockets();
@@ -51,9 +58,9 @@ app.MapGet("/play",async context=>{
         SupportsTiers=context.Request.Headers[RankWire.TierHeader]=="1",
         SupportsMedics=context.Request.Headers[RankWire.MedicHeader]=="1"
     };
-    await peer.Run(hub,accounts,ip?.ToString()??"local",stop);
+    await peer.Run(hub,accounts,war,ip?.ToString()??"local",stop);
 });
-stop.Register(()=>{lock(hub)hub.Shutdown();});
+stop.Register(()=>{lock(hub)hub.Shutdown();war.Flush();});
 var loop=Task.Run(async ()=>{
     try
     {
@@ -69,5 +76,7 @@ var loop=Task.Run(async ()=>{
         app.Lifetime.StopApplication();
     }
 });
+var warLoop=war.Run(stop);
 await app.RunAsync();
+await warLoop;
 await loop;

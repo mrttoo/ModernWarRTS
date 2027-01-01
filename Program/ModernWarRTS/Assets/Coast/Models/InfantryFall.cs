@@ -71,7 +71,7 @@ namespace Coast
                 });
                 // Remove the combined meshes (including any uniform headgear).
                 foreach(Transform child in chest)child.gameObject.SetActive(false);
-                var vest=Part(chest,"Fallen vest",new Vector3(0,-.111f,0),m=>RiflemanVest(m,true));
+                var vest=Part(chest,"Fallen vest",new Vector3(0,-.111f,0),FallenVest);
                 Transform Arm(float sign)=>Part(chest,"Loose sleeve",new Vector3(0,.084f,.09f*sign),m=>{
                     var elbow=new Vector3(.008f,-.068f,0);
                     var hand=new Vector3(.018f,-.132f,0);

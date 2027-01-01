@@ -9,6 +9,7 @@ namespace Coast
         string testAudioPrefix;
         const string MasterVolumeKey="CoastVolume.Master";
         const string MasterMuteKey="CoastVolume.MasterMuted";
+        const string PreviewMusicReductionKey="CoastVolume.PreviewMusicReduction";
         void LoadAudio()
         {
             if(testing&&testAudioPrefix==null)
@@ -18,13 +19,17 @@ namespace Coast
             }
             sound.SetMaster(PlayerPrefs.GetInt(testAudioPrefix+MasterVolumeKey,100),
                 PlayerPrefs.GetInt(testAudioPrefix+MasterMuteKey,0)==1);
+            sound.SetPreviewMusicReduction(PlayerPrefs.GetInt(testAudioPrefix+PreviewMusicReductionKey,
+                StageAudio.DefaultPreviewMusicReduction));
             // Previous releases used one effects switch for both battle and interface sounds.
             int muted=PlayerPrefs.GetInt(testAudioPrefix+"CoastMuted");
             foreach(var bus in sound.volumeBuses)
             {
                 int off=bus==sound.musicVolume?PlayerPrefs.GetInt(testAudioPrefix+"CoastMusicMuted",muted):
                     bus==sound.radioVolume?PlayerPrefs.GetInt(testAudioPrefix+"CoastRadioMuted",muted):muted;
-                bus.Set(PlayerPrefs.GetInt(testAudioPrefix+bus.key,off==1?0:100));
+                // Until the first save, inherit the combat setting used by older previews.
+                int initial=bus==sound.previewVolume?sound.combatVolume.Percent:off==1?0:100;
+                bus.Set(PlayerPrefs.GetInt(testAudioPrefix+bus.key,initial));
             }
         }
         void SaveAudio()
@@ -32,7 +37,37 @@ namespace Coast
             if(testing&&testAudioPrefix==null)return;
             PlayerPrefs.SetInt(testAudioPrefix+MasterVolumeKey,sound.MasterPercent);
             PlayerPrefs.SetInt(testAudioPrefix+MasterMuteKey,sound.MasterMuted?1:0);
+            PlayerPrefs.SetInt(testAudioPrefix+PreviewMusicReductionKey,sound.PreviewMusicReduction);
             foreach(var bus in sound.volumeBuses)PlayerPrefs.SetInt(testAudioPrefix+bus.key,bus.Percent);
+            PlayerPrefs.Save();
+        }
+
+        // Use the packaged clip name, independent of menu order and display language.
+        string FilmRangeKey(ModeFilm mode)=>testAudioPrefix+"CoastPreview."+mode+".";
+
+        void LoadFilmRange()
+        {
+            filmA=0;
+            filmB=1;
+            filmLoop=false;
+            if(testing&&testAudioPrefix==null)return;
+            string key=FilmRangeKey(settingsFilm);
+            float a=PlayerPrefs.GetFloat(key+"A",0);
+            float b=PlayerPrefs.GetFloat(key+"B",1);
+            // Reject invalid or reversed markers, including non-finite values.
+            if(!(a>=0&&b<=1&&b-a>=FilmMinimumGap-.00001f))return;
+            filmA=a;
+            filmB=b;
+            filmLoop=PlayerPrefs.GetInt(key+"Loop",0)==1;
+        }
+
+        void SaveFilmRange()
+        {
+            if(testing&&testAudioPrefix==null)return;
+            string key=FilmRangeKey(settingsFilm);
+            PlayerPrefs.SetFloat(key+"A",filmA);
+            PlayerPrefs.SetFloat(key+"B",filmB);
+            PlayerPrefs.SetInt(key+"Loop",filmLoop?1:0);
             PlayerPrefs.Save();
         }
 

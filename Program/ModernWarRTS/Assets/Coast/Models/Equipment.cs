@@ -6,25 +6,6 @@ namespace Coast
     // Built into the existing moving parts. No extra renderers per vehicle.
     public sealed partial class UnitModel
     {
-        void FieldKit(ModelGeometry m)
-        {
-            // Helmet rail, torch, chin microphone and a strapped field radio.
-            m.Armor(.088f,.339f,0,.037f,.042f,.064f,shade,.007f);
-            m.Box(.109f,.34f,0,.009f,.016f,.039f,glass);
-            m.Rod(new(-.02f,.252f,-.107f),new(.079f,.225f,-.084f),.005f,Ink,6);
-            m.Armor(.08f,.226f,-.083f,.028f,.016f,.018f,Rubber,.004f);
-            m.Armor(-.105f,.245f,.053f,.048f,.049f,.041f,Ink,.006f);
-            m.Rod(new(-.102f,.267f,.054f),new(-.134f,.409f,.055f),.005f,Steel,6,.003f);
-            m.Drum(-.134f,.408f,.055f,.005f,.012f,Gold,6);
-            foreach(int s in Signs)
-            {
-                m.Rod(new(-.065f,.338f,.062f*s),new(.049f,.345f,.075f*s),.009f,shade,5);
-                m.Box(-.137f,.186f,.047f*s,.012f,.123f,.017f,Ink);
-                m.Box(-.143f,.2f,.047f*s,.009f,.019f,.019f,Alloy);
-                m.Box(-.102f,.256f,.043f*s,.06f,.01f,.017f,Ink);
-            }
-        }
-
         void HullKit(ModelGeometry m,bool heavy)
         {
             // Segmented skirts with hinges and sunken locking pins.

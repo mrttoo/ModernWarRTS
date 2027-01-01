@@ -15,7 +15,7 @@ namespace Coast
         bool radioMuted,radioPaused;
         float radioTime,quietUntil;
         Priority speaking;
-        (string key,int count,Priority priority,float due,float expiry,float cooldown) queued;
+        (string key,int count,Priority priority,float due,float expiry,float cooldown,float pitch) queued;
 
         public bool RadioMuted
         {
@@ -92,7 +92,13 @@ namespace Coast
             else radio.UnPause();
         }
 
-        internal void Transmit(string key,Priority priority=Priority.Order,int count=1,float cooldown=.8f,float delay=0)
+        internal void UnitReply(string call,string action,float pitch=1)
+        {
+            if(action=="Select")Transmit(call+action,Priority.Selection,3,1.5f,.12f,pitch);
+            else Transmit(call+action,count:action is "Move" or "Attack"?2:1,pitch:pitch);
+        }
+
+        internal void Transmit(string key,Priority priority=Priority.Order,int count=1,float cooldown=.8f,float delay=0,float pitch=1)
         {
             if(radioMuted||radioVolume.Percent==0||disposed||radioPaused)return;
             if(repeatAt.TryGetValue(key,out var nextTime)&&radioTime<nextTime)return;
@@ -100,7 +106,11 @@ namespace Coast
             if(priority==Priority.Selection&&(radio.isPlaying||quietUntil>radioTime))return;
             if(priority>=Priority.Critical&&radio.isPlaying&&priority>speaking)SilenceRadio();
             float due=radioTime+delay;
-            queued=(key,count,priority,due,due+(priority>=Priority.Alert?3f:1.2f),cooldown);
+            // Let the latest command survive a long crew response and its trailing gap.
+            float lifetime=priority>=Priority.Alert?3f:1.2f;
+            if(priority==Priority.Order&&speaking is (Priority.Selection or Priority.Order)&&radio.isPlaying)
+                lifetime=2.4f;
+            queued=(key,count,priority,due,due+lifetime,cooldown,pitch);
         }
 
         void MixRadio(float dt)
@@ -125,6 +135,7 @@ namespace Coast
                 name+=number;
             }
             radio.clip=Load("Radio/"+name);
+            radio.pitch=line.pitch;
             radioVolume.Apply(radio,line.priority==Priority.Evacuation?.85f:.69f);
             radio.Play();
             speaking=line.priority;
@@ -152,8 +163,7 @@ namespace Coast
             var k=lead.kind;
             string call=lead.Support?"Support":Rules.Air(k)?"Air":Rules.Sea(k)?"Fleet":
                 Rules.Indirect(k)?"Battery":k==Kind.Infantry?"Rifles":"Armor";
-            if(action=="Select")sound.Transmit(call+action,StageAudio.Priority.Selection,3,1.5f,.12f);
-            else sound.Transmit(call+action,count:action=="Move"||action=="Attack"?2:1);
+            sound.UnitReply(call,action);
         }
 
         void SelectionRadio()

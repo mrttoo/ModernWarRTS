@@ -799,12 +799,14 @@ namespace Coast
             // Isolate the long two-patient dispatch from enemy reinforcements.
             // The campaign replay below starts a fresh match with the AI enabled.
             StartStrategy(0,new StrategyMatch(false,0));
-            yield return Refresh();
-            Buy(Kind.Medic);
-            var medic=squad;
+            // Place the patient before the first render. An existing actor
+            // would still be walking from spawn when the escort click lands.
             var wounded=strategy.Units.Find(u=>u.team==LocalSide&&u.kind==Kind.Infantry);
             wounded.tile=strategy.Tile(9,8);
             wounded.hp=70;
+            yield return Refresh();
+            Buy(Kind.Medic);
+            var medic=squad;
             medic.tile=strategy.Tile(8,8);
             view.ZoomMap(3.1f,CampaignArea.center,ui);
             view.CenterMap(wounded.tile.center);

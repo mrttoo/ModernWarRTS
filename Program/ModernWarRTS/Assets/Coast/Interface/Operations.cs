@@ -34,20 +34,34 @@ namespace Coast
         Rect TitleAudioKey=>R(ui.W-371,22,206,53);
         Rect PauseAudioKey=>strategy.Survival?Mid(ui.W*.5f-329,ui.H*.5f-242,162,49):
             Mid(ui.W*.5f-495,ui.H*.5f-378,242,48);
-        int MasterRow=>sound.volumeBuses.Length;
-        Rect VolumeTrack(int i)=>Mid(ui.W*.5f-3,ui.H*.5f+(i==MasterRow?-194:-95+i*89),362,54);
-        Rect MuteKey(int i)=>Mid(ui.W*.5f+332,VolumeTrack(i).center.y,126,51);
-        Rect AudioResetKey=>Mid(ui.W*.5f-236,ui.H*.5f+282,288,66);
-        Rect AudioCloseKey=>Mid(ui.W*.5f+236,ui.H*.5f+282,288,66);
+        // The input loop visits the buses, reduction and master in that order.
+        int PreviewReductionRow=>sound.volumeBuses.Length;
+        int MasterRow=>PreviewReductionRow+1;
+        Rect VolumeTrack(int i)
+        {
+            bool video=i==PreviewReductionRow||i!=MasterRow&&sound.volumeBuses[i]==sound.previewVolume;
+            float y=video?(i==PreviewReductionRow?296:232):(i==MasterRow?-213:-104+i*89);
+            return Mid(ui.W*.5f+(video?349:-376),ui.H*.5f+y,226,56);
+        }
+        Rect MuteKey(int i)
+        {
+            var p=VolumeTrack(i).center;
+            return Mid(p.x+266,p.y,122,51);
+        }
+        Rect AudioResetKey=>Mid(ui.W*.5f-538,ui.H*.5f+303,290,70);
+        Rect AudioCloseKey=>Mid(ui.W*.5f-194,ui.H*.5f+303,290,70);
         void OpenAudio()
         {
             CancelGesture();
+            StopModePreview();
+            LoadFilmRange();
             toast=null;
             audioOpen=true;
         }
         void CloseAudio()
         {
             if(volumeDrag>=0)FinishVolume(false);
+            StopModePreview();
             sound.StopPreview();
             audioOpen=false;
         }
@@ -55,6 +69,11 @@ namespace Coast
         {
             var track=VolumeTrack(volumeDrag);
             int percent=RoundToInt(100*InverseLerp(track.x,track.xMax,x));
+            if(volumeDrag==PreviewReductionRow)
+            {
+                sound.SetPreviewMusicReduction(percent);
+                return;
+            }
             if(volumeDrag==MasterRow)
             {
                 if(percent!=sound.MasterPercent)sound.SetMaster(percent,sound.MasterMuted);
@@ -65,12 +84,13 @@ namespace Coast
         }
         void FinishVolume(bool preview)
         {
-            var bus=volumeDrag==MasterRow?sound.uiVolume:sound.volumeBuses[volumeDrag];
+            int row=volumeDrag;
             volumeDrag=-1;
             pressed=dragging=false;
             button=null;
             SaveAudio();
-            if(preview)sound.PreviewVolume(bus);
+            if(preview&&row!=PreviewReductionRow)
+                sound.PreviewVolume(row==MasterRow?sound.uiVolume:sound.volumeBuses[row]);
         }
         void ToggleVolume(StageAudio.VolumeBus bus)
         {
@@ -84,11 +104,17 @@ namespace Coast
             SaveAudio();
             if(!sound.MasterMuted)sound.PreviewVolume(sound.uiVolume);
         }
+        void ResetPreviewReduction()
+        {
+            sound.SetPreviewMusicReduction(StageAudio.DefaultPreviewMusicReduction);
+            SaveAudio();
+        }
         void ResetVolumes()
         {
             sound.StopPreview();
             sound.SetMaster(100,false);
             foreach(var bus in sound.volumeBuses)bus.Set(100);
+            sound.SetPreviewMusicReduction(StageAudio.DefaultPreviewMusicReduction);
             SaveAudio();
             sound.SelectCard();
         }
@@ -97,11 +123,19 @@ namespace Coast
             ui.Block();
             float cx=ui.W*.5f,cy=ui.H*.5f;
             ui.Fill(R(0,0,ui.W,ui.H),Hex(0x000914,.78f));
-            ui.Panel(Mid(cx,cy,876,708),Skin.Panel);
-            ui.Panel(Mid(cx-357,cy-289,57,61),Skin.Crest);
-            ui.Label(Mid(cx-159,cy-290,308,65),GameText.T("소리 설정"),36,White,TextAnchor.MiddleLeft);
-            ui.Label(Mid(cx+190,cy-288,383,42),GameText.T("변경 사항은 자동 저장됩니다."),18,Grey,TextAnchor.MiddleRight);
-            ui.Panel(Mid(cx,cy-194,822,94),Skin.Dark);
+            ui.Panel(Mid(cx,cy,1480,814),Skin.Panel);
+            ui.Panel(Mid(cx-651,cy-324,64,69),Skin.Crest);
+            ui.Label(Mid(cx-361,cy-341,468,60),GameText.T("소리 설정"),36,White,TextAnchor.MiddleLeft);
+            ui.Label(Mid(cx-326,cy-297,538,36),GameText.T("변경 사항은 자동 저장됩니다."),18,Grey,TextAnchor.MiddleLeft);
+            ui.Panel(Mid(cx-366,cy-213,680,104),Skin.Dark);
+            ui.Fill(R(cx-682,cy+230,634,2),Hex(0x497096));
+
+            ui.Panel(Mid(cx+357,cy,698,754),Skin.Dark);
+            SettingsFilm();
+            ui.Fill(R(cx+37,cy+197,640,2),Hex(0x3D6384));
+            string hint=sound.previewVolume.Percent==0?GameText.T("영상 음소거 중에는 배경음악 유지"):
+                GameText.F($"재생 중 배경음악은 평소의 {100-sound.PreviewMusicReduction}%");
+            ui.Label(Mid(cx+357,cy+344,640,36),hint,18,Grey);
             void Row(int i,string name,int percent,bool muted,System.Action toggle)
             {
                 bool master=i==MasterRow;
@@ -109,7 +143,7 @@ namespace Coast
                 float y=track.center.y,fill=track.width*percent*.01f;
                 bool held=volumeDrag==i;
                 var ink=muted?Grey:master||held?Amber:Aqua;
-                ui.Label(Mid(cx-295,y,190,56),name,24,muted?Grey:master?Amber:White,TextAnchor.MiddleLeft);
+                ui.Label(Mid(track.x-112,y,164,42),name,22,muted?Grey:master?Amber:White,TextAnchor.MiddleLeft);
                 ui.Fill(R(track.x,y-6,track.width,12),Hex(0x071731));
                 if(fill>0)ui.Fill(R(track.x,y-5,fill,10),ink);
                 for(int j=0;j<=10;j++)
@@ -119,8 +153,9 @@ namespace Coast
                 Disc(knob,y,35,Navy);
                 Disc(knob,y,29,ink);
                 Disc(knob,y,13,Navy);
-                ui.Label(Mid(cx+230,y,76,53),percent+"%",22,ink);
-                string action=master?(muted?GameText.T("음소거 해제"):GameText.T("전체 음소거")):
+                ui.Label(Mid(track.xMax+55,y,72,48),percent+"%",21,ink);
+                string action=i==PreviewReductionRow?GameText.T("기본값"):
+                    master?(muted?GameText.T("음소거 해제"):GameText.T("전체 음소거")):
                     muted?GameText.T("소리 켜기"):GameText.T("음소거");
                 ui.Button(MuteKey(i),action,toggle,muted?Skin.Active:Skin.Card,18);
             }
@@ -131,11 +166,12 @@ namespace Coast
                 string name=i switch
                 {
                     0=>GameText.T("전투 효과음"),1=>GameText.T("배경음악"),
-                    2=>GameText.T("음성 안내"),_=>GameText.T("UI 효과음")
+                    2=>GameText.T("음성 안내"),3=>GameText.T("UI 효과음"),
+                    _=>GameText.T("영상 효과음")
                 };
                 Row(i,name,bus.Percent,bus.Percent==0,()=>ToggleVolume(bus));
             }
-            ui.Fill(R(cx-390,cy+223,780,2),Hex(0x467097));
+            Row(PreviewReductionRow,GameText.T("배경음악 감소량"),sound.PreviewMusicReduction,false,ResetPreviewReduction);
             ui.Button(AudioResetKey,GameText.T("기본값 복원"),ResetVolumes,Skin.Card,23);
             ui.Button(AudioCloseKey,GameText.T("닫기"),CloseAudio,Skin.Gold,25,Navy);
         }
@@ -145,15 +181,57 @@ namespace Coast
             else {quitPrompt=false;Notice(GameText.T("에디터의 재생을 종료하세요."));}
         }
 
-        Rect StrategyKey=>R(Left+103,PanelY+578,523,101);
-        Rect SurvivalKey=>R(StrategyKey.x,PanelY+696,256,95);
-        Rect TrainingKey=>R(StrategyKey.x+267,PanelY+696,256,95);
+        // Keep the five play actions in the same places with or without the Steam store.
+        float TitleCenter=>Left+365;
+        Rect StrategyKey=>Mid(TitleCenter,PanelY+609,620,98);
+        Rect ModeKey(int col,int row)
+        {
+            const float gap=16,height=93;
+            var play=StrategyKey;
+            float width=(play.width-gap)*.5f;
+            return R(play.x+col*(width+gap),play.yMax+gap+row*(height+gap),width,height);
+        }
+        Rect StoryKey=>ModeKey(0,0);
+        Rect WarKey=>ModeKey(1,0);
+        Rect TrainingKey=>ModeKey(0,1);
+        Rect SurvivalKey=>ModeKey(1,1);
+
+        void TitleOption(Rect r,string label,System.Action open,Color ink,Skin skin=Skin.Panel)
+        {
+            r=ui.ButtonFace(r,open,skin);
+            ui.Label(Mid(r.center.x,r.center.y-1,r.width-20,38),label,20,ink);
+        }
+
+        void TitleMode(Rect r,string label,string hint,Skin skin,Skin icon,System.Action open)
+        {
+            r=ui.ButtonFace(r,open,skin);
+            Facets(r,.12f);
+            float x=r.x+46,y=r.center.y;
+            if(icon==Skin.Aim)
+            {
+                Disc(x,y,50,Navy);
+                Disc(x,y,37,Hex(0xDE4337));
+                Disc(x,y,27,Navy);
+                ui.Panel(Mid(x,y,57,57),icon);
+            }
+            else if(icon==Skin.Skull)
+            {
+                ui.Panel(Mid(x,y,66,44),Skin.Wings);
+                Disc(x,y,48,Hex(0x43162C));
+                ui.Panel(Mid(x,y,40,40),icon);
+            }
+            else ui.Panel(Mid(x,y,58,58),icon);
+            ui.Label(R(r.x+84,r.y+11,r.width-101,39),label,28,White,TextAnchor.MiddleLeft);
+            ui.Label(R(r.x+84,r.y+51,r.width-101,28),hint,17,skin==Skin.Red?Hex(0xFFE2BA):Aqua,TextAnchor.MiddleLeft);
+        }
+
         void Title()
         {
-            float y=PanelY,cx=Left+365,t=Age;
+            float y=PanelY,cx=TitleCenter,t=Age;
             ui.Panel(R(0,0,Left+924,ui.H),Skin.Fade,Hex(0x031638,.86f));
-            ui.Button(TitleAudioKey,GameText.T("소리 설정"),OpenAudio,Skin.Panel,20,Aqua);
-            ui.Button(R(ui.W-155,22,132,53),GameText.T("종료"),()=>quitPrompt=true,Skin.Dark,20);
+            if(BunkoonSteam.ShowStore)TitleOption(StoreKey,BunkoonSteam.Text("store"),()=>OpenFront(Front.Store),Amber);
+            TitleOption(TitleAudioKey,GameText.T("소리 설정"),OpenAudio,Aqua);
+            TitleOption(R(ui.W-155,22,132,53),GameText.T("종료"),()=>quitPrompt=true,White,Skin.Dark);
             titleLogo??=Resources.Load<Texture2D>("Bunkoon");
             float width=657*(1+.045f*Bounce(t));
             float center=y+290-46*(1-Ease(t/.54f));
@@ -161,26 +239,22 @@ namespace Coast
             ui.Photo(Mid(cx,center,width,height),titleLogo);
             Shine(cx-.271f*width,center-.21f*height,52*Pow(Max(0,Sin(2.8f*t)),4));
             Shine(cx+.32f*width,center-.25f*height,59*Pow(Max(0,Sin(2.8f*t+2.1f)),4));
-            var play=StrategyKey;
-            ui.Button(play,"",OpenCampaign,Skin.Gold);
+            var play=ui.ButtonFace(StrategyKey,OpenCampaign,Skin.Gold);
             Facets(play,.24f);
-            ui.Label(Mid(cx-20,play.center.y-3,395,78),GameText.T("캠페인"),48,Navy);
-            ui.Panel(Mid(cx+170+Sin(t*5)*6,play.center.y,63,49),Skin.Arrow,Navy);
+            ui.Panel(Mid(play.x+68,play.center.y+1,102,68),Skin.Wings,Navy);
+            ui.Panel(Mid(play.x+68,play.center.y,98,62),Skin.Wings);
+            ui.Panel(Mid(play.x+68,play.center.y,64,64),Skin.Medal);
+            ui.Label(Mid(cx,play.center.y-3,play.width-250,77),ModeTitle(ModeFilm.Campaign),46,Navy);
+            ui.Panel(Mid(play.xMax-68+Sin(t*5)*5,play.center.y,61,48),Skin.Arrow,Navy);
             float sweep=Repeat(t*.44f,1);
-            if(sweep<.53f)Shine(play.x+23+895*sweep,play.y+8,98*Sin(sweep*5.92f));
-            void Mode(Rect r,string label,string hint,Skin skin,bool training)
-            {
-                ui.Button(r,"",()=>OpenSurvivalLobby(training),skin);
-                Facets(r,.15f);
-                ui.Label(R(r.x,r.y+12,r.width,39),label,30);
-                ui.Label(R(r.x,r.y+55,r.width,25),hint,16,White);
-            }
-            Mode(SurvivalKey,GameText.T("서바이벌"),GameText.T("멀티플레이  ·  2~4인"),Skin.Red,false);
-            ui.Button(StoryKey,BunkoonSteam.Text("story_play"),()=>OpenStories(false),Skin.Cobalt,24,White);
-            if(BunkoonSteam.ShowStore)ui.Button(StoreKey,BunkoonSteam.Text("store"),()=>OpenFront(Front.Store),Skin.Panel,25,Aqua);
-            Mode(TrainingKey,GameText.T("훈련"),GameText.T("나  +  봇 3명"),Skin.Cobalt,true);
-            if(suggestCampaign&&!languageOpen&&t>.55f)
-                TapHint(new Vector2(play.xMax-67,play.center.y+16),t);
+            if(sweep<.53f)Shine(play.x+23+(play.width-46)*sweep/.53f,play.y+8,98*Sin(sweep*5.92f));
+            TitleMode(StoryKey,ModeTitle(ModeFilm.Story),GameText.T("세계대전"),Skin.Card,Skin.Book,()=>OpenStories(false));
+            TitleMode(WarKey,ModeTitle(ModeFilm.War),GameText.T("국가전쟁  ·  용병단"),Skin.Cobalt,Skin.Crest,OpenWar);
+            TitleMode(TrainingKey,ModeTitle(ModeFilm.Training),GameText.T("나  +  봇 3명"),Skin.Card,Skin.Aim,()=>OpenSurvivalLobby(true));
+            TitleMode(SurvivalKey,ModeTitle(ModeFilm.Survival),GameText.T("멀티플레이  ·  2~4인"),Skin.Red,Skin.Skull,()=>OpenSurvivalLobby(false));
+            TitlePreview();
+            if(suggestCampaign&&!audioOpen&&!languageOpen&&hoveredMode==ModeFilm.None&&t>.55f)
+                TapHint(new Vector2(play.xMax-68,play.center.y-7),t);
             LanguageMenu();
         }
         void Disc(float x,float y,float d,Color color)=>ui.Panel(Mid(x,y,d,d),Skin.Disc,color);

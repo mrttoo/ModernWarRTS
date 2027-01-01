@@ -5,6 +5,31 @@ namespace Coast
 {
     public sealed partial class StageAudio
     {
+        // VideoPlayer owns the playback clock. The preview bus controls only its output.
+        AudioSource modePreview;
+        bool previewPlaying,monitoringPreview;
+        internal AudioSource ModePreviewSource
+        {
+            get
+            {
+                if(!modePreview)
+                {
+                    modePreview=Source(32);
+                    previewVolume.Apply(modePreview,0);
+                }
+                return modePreview;
+            }
+        }
+
+        internal void SetModePreviewPlaying(bool playing,bool monitor=false)
+        {
+            playing&=!muted;
+            monitoringPreview=playing&&monitor;
+            if(previewPlaying==playing||disposed||!modePreview)return;
+            previewPlaying=playing;
+            previewVolume.Apply(modePreview,playing?.5f:0);
+        }
+
         // The camera frames the action to the right of the title. Let sounds
         // recede behind the logo and fade before the column wraps off screen.
         static float Presence(float x)

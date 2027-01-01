@@ -16,53 +16,12 @@ namespace Coast
         }
 
         const int MedicalGreen=0x00845E;
-        void MedicUniform(ModelGeometry m)
-        {
-            m.Armor(0,.166f,0,.139f,.153f,.158f,paint,.018f);
-            m.Armor(0,.114f,0,.144f,.04f,.169f,shade,.014f);
-            m.Armor(-.108f,.187f,0,.105f,.151f,.17f,MedicalGreen,.014f);
-            m.Box(-.164f,.189f,0,.009f,.093f,.03f,Ice);
-            m.Box(-.164f,.189f,0,.009f,.03f,.093f,Ice);
-            m.Armor(.01f,.261f,0,.158f,.094f,.156f,Ink,.03f);
-            m.Armor(.057f,.27f,0,.107f,.046f,.157f,glass,.019f);
-            m.Dome(0,.31f,0,.113f,.081f,.109f,Ice,12,4);
-            m.Drum(0,.309f,0,.117f,.028f,paint,12);
-            m.Armor(.081f,.31f,0,.102f,.019f,.17f,Ice,.018f);
-            m.Drum(0,.383f,0,.077f,.018f,Ice,10);
-            m.Box(0,.394f,0,.124f,.009f,.038f,MedicalGreen);
-            m.Box(0,.394f,0,.038f,.009f,.124f,MedicalGreen);
-            foreach(int s in Signs)
-            {
-                m.Box(.01f,.347f,s*.102f,.065f,.019f,.01f,MedicalGreen);
-                m.Box(.01f,.347f,s*.102f,.019f,.054f,.01f,MedicalGreen);
-                if(m.Far)continue;
-                m.Box(.07f,.182f,s*.047f,.014f,.111f,.024f,Ice);
-                m.Armor(-.11f,.244f,s*.044f,.109f,.042f,.076f,trim,.01f);
-                m.Rod(new(-.016f,.266f,s*.073f),new(-.016f,.266f,s*.098f),.032f,Steel,8);
-                m.Box(-.11f,.171f,s*.087f,.051f,.073f,.008f,shade);
-            }
-        }
 
-        void FirstAidKit(ModelGeometry m)
-        {
-            m.Armor(.139f,-.039f,0,.088f,.119f,.172f,Ice,.013f);
-            m.Box(.187f,-.039f,0,.01f,.084f,.027f,MedicalGreen);
-            m.Box(.187f,-.039f,0,.01f,.027f,.084f,MedicalGreen);
-            m.Box(.139f,.026f,0,.04f,.02f,.077f,Steel);
-            foreach(int s in Signs)
-            {
-                m.Rod(new(0,.002f,s*.073f),new(.025f,-.062f,s*.123f),.039f,paint,7);
-                m.Rod(new(.025f,-.062f,s*.123f),new(.121f,-.049f,s*.096f),.03f,trim,7);
-                m.Armor(.12f,-.05f,s*.091f,.044f,.044f,.038f,Ink,.009f);
-            }
-        }
-
-        void RiflemanVest(ModelGeometry m,bool fallen=false)
+        // Detached equipment used only by the fall animation.
+        void FallenVest(ModelGeometry m)
         {
             m.Armor(0,.167f,0,.11f,.115f,.13f,shade,.02f,-.008f);
             m.Armor(.014f,.19f,0,.111f,.061f,.147f,paint,.021f,.004f);
-            if(!fallen)FieldKit(m);
-            if(!fallen&&m.Full)InfantryRig(m);
             int pack=enemy?Rubber:0xAC7435;
             m.Armor(-.087f,.18f,0,.084f,.14f,.148f,pack,.017f,.005f);
             m.Armor(-.096f,.225f,0,.081f,.058f,.158f,enemy?Steel:0xD4A159,.013f,.006f);
@@ -84,7 +43,7 @@ namespace Coast
             m.Armor(.06f,.272f,0,.107f,.048f,.163f,enemy ? Garnet : 0x0D758E,.024f);
             m.Armor(.069f,.277f,0,.106f,.036f,.163f,glass,.022f);
             m.Box(.122f,.287f,-.02f,.004f,.007f,.076f,enemy ? Ice : 0xCFFFFF);
-            if(fallen)m.Dome(.004f,.293f,0,.079f,.057f,.078f,Ink,10,3);
+            m.Dome(.004f,.293f,0,.079f,.057f,.078f,Ink,10,3);
         }
 
         void RiflemanHelmet(ModelGeometry m)
@@ -132,74 +91,11 @@ namespace Coast
                     i == 1 ? new Vector3(-.198f,0,-.176f) : new Vector3(-.036f,0,.19f);
                 var person = soldiers[i] = Pivot(body, medic?"Medic":"Rifleman", location);
                 var chest = torsos[i] = Pivot(person,"Waist",Vector3.up*.15f);
-                Part(chest, "Helmet and vest", new Vector3(0,-.111f,0), m =>
-                {
-                    if(medic){MedicUniform(m);return;}
-                    if(m.Far){MapSoldier(m);return;}
-                    RiflemanVest(m);
-                    RiflemanHelmet(m);
-                });
-                foreach (int s in Signs)
-                {
-                    int leg = 2*i + (s > 0 ? 1 : 0);
-                    legs[leg] = Part(person,"Thigh",new Vector3(0,.15f,s*.045f),m =>
-                    {
-                        if(m.Far)
-                        {
-                            m.Box(0,-Bone,0,.069f,Bone*2,.071f,shade);
-                            m.Box(.014f,-Bone*2,0,.093f,.048f,.072f,Ink);
-                            return;
-                        }
-                        m.Rod(Vector3.zero,Vector3.down*Bone,.037f,enemy ? Steel : shade,10,.034f);
-                        m.Drum(0,-.043f,0,.039f,.014f,Ink,8);
-                        m.Armor(.024f,-.036f,0,.029f,.035f,.058f,paint,.008f);
-                    });
-                    shins[leg] = Part(legs[leg],"Shin",Vector3.down*Bone,m =>
-                    {
-                        if(m.Far)return;
-                        m.Rod(Vector3.zero,Vector3.down*Bone,.034f,trim,7,.026f);
-                        m.Armor(.023f,0,0,.035f,.047f,.064f,paint,.011f,.004f);
-                        m.Armor(.037f,-.003f,0,.019f,.032f,.047f,shade,.006f);
-                        m.Drum(0,-.035f,0,.034f,.012f,Ink,8);
-                        foreach(int d in Signs)m.Rod(new(.014f,0,d*.03f),new(.014f,0,d*.038f),.011f,Alloy,8);
-                    });
-                    boots[leg] = Part(shins[leg],"Boot",Vector3.down*Bone,m =>
-                    {
-                        if(m.Far)return;
-                        m.Armor(0,.004f,0,.064f,.046f,.069f,Ink,.011f);
-                        m.Armor(.014f,-.014f,0,.092f,.033f,.07f,Rubber,.011f);
-                        m.Armor(.041f,-.004f,0,.042f,.024f,.067f,Steel,.009f,.003f);
-                        for(int j=0;j<4;j++)m.Box(-.019f+j*.022f,-.025f,0,.013f,.012f,.075f,0x343950);
-                    });
-                }
-                rifles[i] = Part(chest,medic?"First aid kit":"Carbine",new Vector3(0,.083f,0),m =>
-                {
-                    if(medic){FirstAidKit(m);return;}
-                    if(m.Far)
-                    {
-                        m.Box(.144f,.006f,-.029f,.218f,.048f,.046f,Rubber);
-                        m.Rod(new(.185f,.007f,-.029f),new(.302f,.007f,-.029f),.017f,Steel,5);
-                        foreach(int side in Signs)
-                            m.Rod(new(0,0,.089f*side),new(.149f,-.024f,-.02f),.041f,paint,5,.028f);
-                        return;
-                    }
-                    if(m.Full)CarbineDetail(m);
-                    else m.Rod(new(.255f,.007f,-.029f),new(.302f,.007f,-.029f),.014f,Ink,6);
-                    foreach (int s in Signs)
-                    {
-                        Vector3 joint = new(.031f,-.037f,s*.096f);
-                        var wrist = new Vector3(.133f+s*.041f,-.012f,-.023f);
-                        m.Rod(new(-.008f,.008f,s*.079f),joint,.036f,trim,8,.032f);
-                        m.Armor(0,.002f,s*.088f,.082f,.079f,.066f,paint,.015f,.006f);
-                        m.Rod(joint,wrist,.03f,trim,7,.025f);
-                        m.Rod(Vector3.Lerp(joint,wrist,.66f),wrist,.028f,Ink,6);
-                        m.Armor(wrist.x,-.012f,-.023f,.047f,.049f,.053f,Rubber,.009f);
-                    }
-                    RifleBody(m);
-                });
+                AssembleSoldier(person,chest,i);
             }
-            muzzle = rifles[0];
-            muzzlePoint = new Vector3(.302f,.007f,-.029f);
+            muzzle=rifles[0];
+            muzzlePoint=medic?new Vector3(.102f,-.032f,-.004f):
+                enemy?new Vector3(.231f,-.002f,-.041f):new Vector3(.235f,.002f,-.031f);
         }
 
         void TrackedVehicle()
@@ -207,7 +103,7 @@ namespace Coast
             bool howitzer = Rules.Indirect(kind);
             bool aa = kind == Kind.AA || kind == Kind.Hybrid;
             float pivotX = howitzer ? -.074f : aa ? -.045f : -.023f;
-            bool heavy = kind == Kind.Heavy || kind == Kind.Tank && level >= 2;
+            bool heavy = kind == Kind.Heavy;
             suspension = Pivot(body,"Suspension",Vector3.zero);
             wheels = new MeshFilter[2];
             for(int i=0;i<2;i++)
@@ -217,6 +113,11 @@ namespace Coast
                 wheels[i]=t.GetComponent<MeshFilter>();
                 // The same geometry serves both sides, with the hubs facing outward.
                 if(i==0)t.localScale=new Vector3(1,1,-1);
+            }
+            if(kind==Kind.Tank)
+            {
+                AssembleTank(pivotX);
+                return;
             }
             Part(suspension, "Armored hull", new(0,.042f,0), m =>
             {

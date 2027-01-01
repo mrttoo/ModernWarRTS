@@ -50,6 +50,22 @@ namespace Coast
                     throw new Exception("Production receipt "+i);
                 if(i!=0)
                 {
+                    void CheckWar(string source)
+                    {
+                        string label=WarText.Display(WarText.Report(source));
+                        if(string.IsNullOrWhiteSpace(label)||Regex.IsMatch(label,@"[가-힣\x01\x02]|\{\d"))
+                            throw new Exception($"War localization {GameText.Languages[i]}: {source} => {label}");
+                    }
+                    foreach(var group in new[]{WarData.Countries,WarData.Buildings,WarData.Units,WarData.Missions,WarData.Orders})
+                        foreach(string name in group)CheckWar(name);
+                    CheckWar("제12시즌 개전 · 세 국가의 본토가 열렸습니다.");
+                    CheckWar("1일 · 백호 101 · 아르카디아 연방 계약");
+                    CheckWar("2부대 · 보병 4기 보충");
+                    CheckWar("기지 방어 성공 · Eagle  /  파괴율 35%");
+                    CheckWar("3위   14점");
+                    if(WarText.Display(WarText.User("기지"))!="기지"||
+                        !WarText.Display(WarText.Report("적 습격 부대 패퇴 · 보병")).Contains("보병"))
+                        throw new Exception("War player name changed "+i);
                     void CheckText(string key)
                     {
                         string value=GameText.Display(key);

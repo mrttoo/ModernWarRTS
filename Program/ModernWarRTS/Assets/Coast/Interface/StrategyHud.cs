@@ -297,7 +297,6 @@ namespace Coast
                 ui.Label(r,toast,20,Amber);
             }
             else if(live&&!DrawingBox&&(!aiming||strategyDrag!=null))GroundReadout(cell??squad?.Location,hit);
-            sound.UpdateMix(frame,strategy.Time);
             if(live)DrawRadar(forecastCenter);
             if(live)DrawRecordCountdown();
             if(live)StrikeWarnings();
@@ -306,6 +305,7 @@ namespace Coast
             else if(confirmDisband)DisbandDialog();
             else if(!live)StrategyDialog();
             if(audioOpen)AudioPanel();
+            sound.UpdateMix(frame,strategy.Time);
             ui.End();
         }
         static string WindHeading(int q,int r)=>(q,r) switch {

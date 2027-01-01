@@ -550,6 +550,16 @@ namespace Coast
             canvas.worldCamera=camera;
             canvas.planeDistance=1;
             Debug.Log("COAST_SMOKE "+Screen.width+"x"+Screen.height+" "+SystemInfo.graphicsDeviceType);
+            if(Array.IndexOf(Environment.GetCommandLineArgs(),"-warAudioTest")>=0)
+            {
+                lodBenchmark=true;
+                sound.CheckWarAudio(view.WarCamera(true));
+                yield return null;
+                camera.targetTexture=null;
+                rt.Release();Destroy(rt);
+                Application.Quit(0);
+                yield break;
+            }
             if(Array.IndexOf(Environment.GetCommandLineArgs(),"-lessonTest")>=0)
             {
                 Time.captureFramerate=30;

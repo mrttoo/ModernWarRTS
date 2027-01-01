@@ -96,7 +96,38 @@ internal sealed class Peer
             if(part.EndOfMessage)return n;
         }
     }
-    public async Task Run(MatchHub hub,AccountGateway accounts,string remote,CancellationToken shuttingDown)
+    async Task WarSession(MatchHub hub,AccountGateway accounts,WarGateway war,byte[] buffer,int size)
+    {
+        if(size!=38||BitConverter.ToInt32(buffer,1)!=WarWire.Version||buffer[5]>1)
+        {Reject(RejectCode.Invalid);return;}
+        bool session=buffer[5]==1;
+        var proof=buffer[6..38];
+        CryptographicOperations.ZeroMemory(buffer);
+        double previous=Clock.Seconds,credit=16;
+        try
+        {
+            int length=0;
+            while(Volatile.Read(ref finished)==0)
+            {
+                if(length==0||buffer[0]!=(byte)RankOp.Ping)
+                {
+                    string user;
+                    lock(hub)user=accounts.Resolve(session,proof);
+                    if(user==null){Reject(session?RejectCode.Expired:RejectCode.Linked);return;}
+                    Post(war.Dispatch(user,buffer,length));
+                }
+                length=await Read(buffer,25);
+                if(length==0)return;
+                double now=Clock.Seconds;
+                credit=Math.Min(16,credit+(now-previous)*9);
+                previous=now;
+                if(--credit<0)throw new InvalidDataException();
+            }
+        }
+        finally{CryptographicOperations.ZeroMemory(proof);}
+    }
+
+    public async Task Run(MatchHub hub,AccountGateway accounts,WarGateway war,string remote,CancellationToken shuttingDown)
     {
         bool joined=false;
         var sender=Send();
@@ -105,6 +136,11 @@ internal sealed class Peer
         {
             var buffer=new byte[8193];
             int size=await Read(buffer,8);
+            if(size>0&&buffer[0]==WarWire.Hello)
+            {
+                await WarSession(hub,accounts,war,buffer,size);
+                return;
+            }
             if(size>0&&buffer[0]==(byte)RankOp.Account)
             {
                 Post(await accounts.Process(buffer,size,remote));

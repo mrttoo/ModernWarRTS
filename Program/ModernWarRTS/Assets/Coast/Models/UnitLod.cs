@@ -92,14 +92,5 @@ namespace Coast
             }
         }
 
-        void MapSoldier(ModelGeometry m)
-        {
-            m.Box(0,.171f,0,.129f,.128f,.162f,shade);
-            m.Box(-.096f,.185f,0,.093f,.156f,.15f,enemy?Steel:0xB88746);
-            m.Box(.025f,.26f,0,.171f,.073f,.157f,Ink);
-            m.Box(.088f,.276f,0,.067f,.043f,.163f,glass);
-            m.Dome(.002f,.299f,0,.109f,.093f,.107f,level>=3?trim:paint,8,3);
-            m.Drum(.002f,.305f,0,.113f,.028f,enemy?Scarlet:Porcelain,8);
-        }
     }
 }

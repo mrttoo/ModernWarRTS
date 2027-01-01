@@ -17,6 +17,29 @@ namespace Coast
             return total;
         }
 
+        static void CheckTank(UnitModel tank,int side)
+        {
+            var gun=tank.TurretPivot.Find("Cannon").GetComponent<MeshFilter>();
+            var hull=tank.Body.Find("Suspension/Armored hull").GetComponent<MeshFilter>();
+            var left=tank.Body.Find("Port tracks").GetComponent<MeshFilter>();
+            var right=tank.Body.Find("Starboard tracks").GetComponent<MeshFilter>();
+            for(int tier=0;tier<3;tier++)
+            {
+                tank.SelectDetail(tier);
+                tank.Pose(0,1,65,false,.17f,.1f,0,7,1,100,0);
+                var tip=gun.transform.InverseTransformPoint(tank.Muzzle);
+                var bounds=gun.sharedMesh.bounds;
+                if(Abs(tip.x-bounds.max.x)>.005f||bounds.size.x<.49f||
+                   Abs(tip.y-bounds.center.y)>.012f||Abs(tip.z-bounds.center.z)>.012f||
+                   Vector3.Dot(tank.Bore(0),gun.transform.right)<.999f)
+                    throw new InvalidOperationException($"Tank barrel alignment {side}/{tier}");
+                if(hull.sharedMesh.bounds.size.z<.51f||hull.sharedMesh.bounds.size.x<.76f)
+                    throw new InvalidOperationException($"Tank hull {side}/{tier}");
+                if(tier<2&&left.sharedMesh==right.sharedMesh)
+                    throw new InvalidOperationException($"Tank track phases {side}/{tier}");
+            }
+        }
+
         internal void CheckModels()
         {
             for(var k=Kind.Infantry;k<Kind.Count;k++)
@@ -32,6 +55,44 @@ namespace Coast
                         return Triangles(m.Root.transform);
                     }
                     long a=Count(0),b=Count(1),c=Count(2);
+                    if(k==Kind.Tank)CheckTank(m,side);
+                    if(k==Kind.Medic)
+                    {
+                        if(a>15000||m.Marchers!=1||b==c)
+                            throw new InvalidOperationException($"Medic {side}: {a}/{b}/{c} triangles, {m.Marchers} members");
+                        var waist=m.Body.Find("Medic/Waist");
+                        for(int tier=0;tier<3;tier++)
+                        {
+                            m.SelectDetail(tier);
+                            foreach(string part in new[]{"Helmet and vest","First aid kit"})
+                            {
+                                var mesh=waist.Find(part).GetComponent<MeshFilter>().sharedMesh;
+                                if(!mesh||!Array.Exists(mesh.colors32,p=>p.r==0&&p.g==132&&p.b==94))
+                                    throw new InvalidOperationException($"Missing medic marking on {part} {side}/{tier}");
+                            }
+                        }
+                    }
+                    if(k==Kind.Infantry)
+                    {
+                        if(a>15000||m.Marchers!=(side==0?3:1))
+                            throw new InvalidOperationException($"Infantry squad {side}: {a} triangles, {m.Marchers} members");
+                        for(int tier=0;tier<3;tier++)
+                        {
+                            m.SelectDetail(tier);
+                            for(int member=0;member<m.Marchers;member++)
+                            {
+                                var tip=m.RifleTip(member);
+                                var nearest=float.MaxValue;
+                                foreach(var filter in m.Body.GetChild(member).GetComponentsInChildren<MeshFilter>())
+                                {
+                                    if(filter.name!="Carbine"||!filter.sharedMesh)continue;
+                                    foreach(var v in filter.sharedMesh.vertices)
+                                        nearest=Min(nearest,Vector3.Distance(tip,filter.transform.TransformPoint(v)));
+                                }
+                                if(nearest>.026f)throw new InvalidOperationException($"Rifle muzzle offset {side}/{tier}: {nearest}");
+                            }
+                        }
+                    }
                     if(c==0||c>b||b>=a||Count(0)!=a)
                         throw new InvalidOperationException($"LOD {k}/{side} {a}/{b}/{c}");
                     high+=a;middle+=b;low+=c;

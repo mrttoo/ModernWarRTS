@@ -13,8 +13,7 @@ namespace Coast
             Refresh();
             OpenFront(Front.Chapters);
         }
-        Rect StoryKey=>R(StrategyKey.x,PanelY+810,ShowStore?288:523,65);
-        Rect StoreKey=>R(StrategyKey.x+299,PanelY+810,224,65);
+        Rect StoreKey=>R(LocaleKey.x-222,LocaleKey.y,212,LocaleKey.height);
         Rect StoryNextPage=>R(Left+929,PanelY+791,94,68);
         Rect StoryPrevPage=>R(Left+579,PanelY+791,94,68);
         Rect PackKey(int index)=>R(Left+1160,PanelY+178+index*124,335,68);

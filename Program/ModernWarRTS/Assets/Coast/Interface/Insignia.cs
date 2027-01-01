@@ -17,6 +17,19 @@ namespace Coast
                 return y>.1f&&(x>0)==(skin==Skin.RightMouse)?Amber:White;
             }
             float u=Abs(x),v=Abs(y);
+            if(skin==Skin.Book)
+            {
+                // Both leaves arch away from the spine. Draw the binding behind the pages.
+                float page=y-.2f*Sin(u*3.25f);
+                if(x>.29f&&x<.56f&&page<.55f&&page>-.02f-Abs(x-.425f))
+                    return x<.42f?Hex(0xFF6753):Hex(0xCB3036);
+                if(u>.98f||page<-.84f||page>(u>.83f?.43f:.60f))return Color.clear;
+                if(u>.92f||page<-.78f||page>(u>.83f?.37f:.54f))return Navy;
+                if(u>.83f||page<-.65f)return page<-.72f?Hex(0xC66B13):Amber;
+                if(u<.035f||page<-.52f)return Hex(0xC89A54);
+                if(x<-.18f&&x>-.69f&&Abs(page-.22f)<.22f&&Repeat(page,.18f)<.06f)return Hex(0x947B57);
+                return Color.Lerp(Hex(0xECD19A),Hex(0xFFFFEF),Clamp01(.36f+u+page*.35f));
+            }
             if(skin==Skin.Fade)return new Color(1,1,1,SmoothStep(1,0,(x+.35f)/1.35f));
             if(skin==Skin.Disc||skin==Skin.Halo)
             {

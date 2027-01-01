@@ -3,6 +3,8 @@ Shader "Coast/ChartSea"
     Properties
     {
         _Title ("Horizon", Float) = 0
+        _GlintStrength ("Sun reflection", Range(0,1)) = 1
+        _Archipelago ("Strategic chart", Float) = 0
         _Shore ("Shallow water", 2D) = "black" {}
         _ShoreUV ("Coast coordinates", Vector) = (0,0,1,1)
     }
@@ -20,6 +22,7 @@ Shader "Coast/ChartSea"
             #include "UnityCG.cginc"
             #include "AutoLight.cginc"
             #include "../Rendering/BattleLight.cginc"
+            #include "../Rendering/WarFog.cginc"
 
             sampler2D _Shore;
             float _Title, _VesselCount;
@@ -84,6 +87,7 @@ Shader "Coast/ChartSea"
                 return float2(shade,foam);
             }
 
+            half _GlintStrength, _Archipelago;
             fixed4 frag(Surface i):SV_Target
             {
                 float3 p=i.world;
@@ -103,12 +107,14 @@ Shader "Coast/ChartSea"
                     float crown=.22+min(.41,1.38*min(f.x,1-f.x));
                     if(r>.41 && f.y>.07 && f.y<crown && q.y<1.99)
                         c=lerp(c,float3(1,1,.96),f.y<.16?.32:.67);
-                    return float4(GammaToLinearSpace(saturate(c)),1);
+                    return float4(WarFog(GammaToLinearSpace(saturate(c)),i.world),1);
                 }
 
                 float2 q=p.xz*_WaterScale;
                 bool outer=i.tile.x>.5 && i.tile.x<1.5;
                 float3 wave=swell(q,t);
+                // Distant crests otherwise form a regular crosshatch at chart scale.
+                if(_Archipelago>.5)wave*=lerp(1,.15,smoothstep(.04,.39,fwidth(q.x)));
                 // Crosswind layers at different scales. Mips keep the tiny highlights
                 // stable when a full campaign region fits on screen.
                 float2 d0=float2(.82*q.x+.57*q.y,.82*q.y-.57*q.x);
@@ -135,6 +141,14 @@ Shader "Coast/ChartSea"
                     +.18*cos(.23*q.x-.36*q.y+.16*t)+.11*sin(q.y*.86+q.x*.53));
 
                 float coast=tex2D(_Shore,(p.xz-_ShoreUV.xy)*_ShoreUV.zw).r;
+                // Break up the repeating depth bands on the 1,000-unit chart.
+                // Broad, stationary shoals keep the narrow passages readable.
+                if(_Archipelago>.5)
+                {
+                    float3 shelf=tex2D(_CoastWind,p.xz*.00081+w0.xy*.0014).xyz-.5;
+                    depth=saturate(.39+.055*depth+.68*shelf.x+.54*shelf.z+.32*sqrt(coast));
+                    sunward=lerp(.5,sunward,.64);
+                }
                 float shoal=saturate(coast+coast*(.04*sin(19*coast-2.31*t)+.08*w0.z));
                 c=lerp(float3(.016,.174,.322),float3(.008,.414,.512),depth);
                 c=lerp(c,float3(.062,.75,.692),shoal);
@@ -156,7 +170,7 @@ Shader "Coast/ChartSea"
                     +ridge*ridge*smoothstep(.32,.86,grain+.48*w2.x)*(.043+.144*sunward);
                 float3 color=GammaToLinearSpace(saturate(c));
                 color*=lerp(float3(.22,.34,.48),1,lit);
-                color+=float3(.86,.97,1)*sparkle*lit*(1-.78*hull.x);
+                color+=float3(.86,.97,1)*sparkle*lit*(1-.78*hull.x)*_GlintStrength;
                 color=lerp(color,float3(.69,.95,1),foam*(.63+.37*lit));
                 if(outer)color*=float3(.65,.71,.79);
                 if(i.tile.x<.5)
@@ -183,7 +197,7 @@ Shader "Coast/ChartSea"
                     color+=half3(.32,.49,.63)*ripple*_CoastRain;
                 }
                 color=CoastAtmosphere(color,p)+BattleLight(p,normal)*(.21+.74*sunward);
-                return float4(color,1);
+                return float4(WarFog(color,i.world),1);
             }
             ENDCG
         }

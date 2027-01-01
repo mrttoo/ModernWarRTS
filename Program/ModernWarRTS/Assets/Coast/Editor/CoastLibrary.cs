@@ -56,6 +56,17 @@ public static class CoastLibrary
             Sheet("06-Armor",27,6);
             Sheet("07-Fleet",33,4);
             Sheet("08-Biomes",37,4);
+            foreach(bool enemy in new[]{false,true})
+            {
+                var medic=new UnitModel(Kind.Medic,enemy,1,paint);
+                try
+                {
+                    medic.PosePortrait();
+                    new CoastGlb().Save(medic.Root,Path.Combine(folder,enemy?"RedMedic.glb":"Medic.glb"));
+                    ++files;
+                }
+                finally{Object.DestroyImmediate(medic.Root);}
+            }
             CheckBudgets();
             Debug.Log("COAST_LIBRARY_OK "+files);
         }

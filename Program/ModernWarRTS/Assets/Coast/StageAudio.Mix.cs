@@ -9,6 +9,9 @@ namespace Coast
         bool musicMuted,fighting;
         int active=-1,stage;
         float duck;
+        internal const int DefaultPreviewMusicReduction=58;
+        internal int PreviewMusicReduction {get;private set;}=DefaultPreviewMusicReduction;
+        internal void SetPreviewMusicReduction(int percent)=>PreviewMusicReduction=Clamp(percent,0,100);
 
         public bool MusicMuted
         {
@@ -174,12 +177,16 @@ namespace Coast
             if(warning&&fighting&&!muted)level*=.76f;
             bool speakingNow=radioVolume.Percent>0&&radio.isPlaying;
             if(speakingNow)level*=.48f;
+            // Lower only the current mix, never the saved music slider or its restore value.
+            bool reduceForPreview=previewPlaying&&previewVolume.Percent>0&&PreviewMusicReduction>0&&!MasterMuted&&MasterPercent>0;
+            if(reduceForPreview)level*=(100-PreviewMusicReduction)*.01f;
+            // Follow the settings sliders in both directions, including the zero endpoint.
+            float rate=monitoringPreview ? 3.2f : (duck>0||speakingNow||reduceForPreview ? .98f : .235f);
             for(int i=0;i<2;i++)
             {
                 var voice=music[i];
                 if(!voice.clip)continue;
                 float target=i==active?level*(1-duck):0;
-                float rate=duck>0||speakingNow ? .98f : .235f;
                 float current=MoveTowards(musicVolume.Level(voice),target,realDelta*rate);
                 musicVolume.Apply(voice,current);
                 if(i!=active&&current<=0)

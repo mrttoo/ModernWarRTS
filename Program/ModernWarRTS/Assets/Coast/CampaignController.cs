@@ -19,6 +19,9 @@ namespace Coast
 
         void Start()
         {
+#if WAR_BENCHMARK
+            if(Application.isBatchMode){enabled=false;StartCoroutine(RunWarBenchmark());return;}
+#endif
             // An editor that already had the original HDRP template open can retain
             // its old pipeline until a reload. Use the same pipeline as Stage.unity.
             if(UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline)
@@ -45,6 +48,10 @@ namespace Coast
         }
         void OnDestroy()
         {
+#if WAR_BENCHMARK
+            if(Application.isBatchMode)return;
+#endif
+            war?.Dispose();
             if(volumeDrag>=0)SaveAudio();
             SaveStoryBattle();
             TrackMissionEnd();
@@ -72,12 +79,15 @@ namespace Coast
             if(BunkoonSteam.ChangedAccount){Application.Quit();return;}
             if(InStory&&!CanPlay(chapter)){LeaveStrategy();return;}
             PumpSurvival();
+            if(war!=null){war.Update();return;}
             ReadInput();
             if(strategy!=null)AdvanceStrategy(Time.unscaledDeltaTime);
         }
         void LateUpdate()
         {
+            if(war!=null||!audioOpen&&(front!=Front.Title||strategy!=null))StopModePreview();
             if(lodBenchmark)return;
+            if(war!=null){war.Draw();return;}
             if(strategy!=null){StrategyHud();return;}
             ui.Begin();
             float dt=testing&&Time.captureFramerate>0?Time.captureDeltaTime:Time.unscaledDeltaTime;
@@ -85,9 +95,9 @@ namespace Coast
             if(InSurvivalLobby)SurvivalLobby();
             else if(front==Front.Store||front==Front.Chapters)SteamMenu();
             else Title();
-            sound.UpdateMix(dt,accumulator);
             if(quitPrompt)QuitDialog();
             if(audioOpen)AudioPanel();
+            sound.UpdateMix(dt,accumulator);
             if(toast!=null&&Time.unscaledTime<toastUntil)
             {
                 var r=Hud.R(ui.W*.5f-362,ui.H-159,724,60);
@@ -133,16 +143,21 @@ namespace Coast
             ui.pointer=ui.ScreenPoint(pointer.position.ReadValue());
             ui.down=pointer.press.isPressed;
             if(pointer.press.wasPressedThisFrame)Press(ui.pointer);
+            if(filmDrag!=FilmDrag.None&&ui.down)DragFilm(ui.pointer.x);
             if(volumeDrag>=0&&ui.down)DragVolume(ui.pointer.x);
             if(pressed&&pointer.press.wasReleasedThisFrame)Release(ui.pointer);
         }
         void OnApplicationFocus(bool focus)
         {
+            previewSuspended=!focus;
+            if(!focus)StopModePreview();
+            if(!focus)war?.Save();
             if(!focus){CancelGesture();SaveStoryBattle();}
             else BunkoonSteam.Refresh();
         }
         void CancelGesture()
         {
+            EndFilmDrag();
             if(volumeDrag>=0)FinishVolume(false);
             lastRecall=-1;
             armedPoint=pressedPoint=PointCommand.None;
@@ -163,6 +178,7 @@ namespace Coast
             press=p;pressed=true;dragging=false;button=ui.At(p);
             if(audioOpen)
             {
+                if(BeginFilmDrag(p))return;
                 for(int i=0;i<=MasterRow;i++)
                 {
                     var track=VolumeTrack(i);
@@ -182,6 +198,13 @@ namespace Coast
                 if(!pressed)return;
                 if(!LessonRelease(ref p)){RepeatLessonHint();return;}
                 lessonRetryUntil=0;
+            }
+            if(filmDrag!=FilmDrag.None)
+            {
+                FinishFilmDrag(p.x);
+                pressed=dragging=false;
+                button=null;
+                return;
             }
             if(volumeDrag>=0)
             {

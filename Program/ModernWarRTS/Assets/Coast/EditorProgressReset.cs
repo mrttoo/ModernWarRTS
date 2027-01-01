@@ -137,6 +137,7 @@ namespace Coast
             PlayerPrefs.DeleteKey(MissionKey);
             PlayerPrefs.DeleteKey(ClearKey);
             PlayerPrefs.DeleteKey(LessonKey);
+            PlayerPrefs.DeleteKey(WarScreen.GuideKey);
             PlayerPrefs.DeleteKey(CampaignLevelKey);
             PlayerPrefs.DeleteKey(TrainingLevelPreference);
             DeleteRecords(TrainingRecordKey);

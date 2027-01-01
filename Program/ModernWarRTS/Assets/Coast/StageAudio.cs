@@ -54,6 +54,7 @@ namespace Coast
         internal readonly VolumeBus musicVolume=new("CoastVolume.Music");
         internal readonly VolumeBus radioVolume=new("CoastVolume.Radio");
         internal readonly VolumeBus uiVolume=new("CoastVolume.UI");
+        internal readonly VolumeBus previewVolume=new("CoastVolume.Preview");
         internal readonly VolumeBus[] volumeBuses;
         internal int MasterPercent {get;private set;}=100;
         internal bool MasterMuted {get;private set;}
@@ -68,19 +69,21 @@ namespace Coast
             if(gain==0)StopPreview();
         }
 
-        AudioSource combatPreview,radioPreview;
+        AudioSource combatPreview,radioPreview,videoSample;
 
         internal void PreviewVolume(VolumeBus bus)
         {
             StopPreview();
-            if(bus.Percent==0||MasterMuted||MasterPercent==0)return;
+            if(monitoringPreview||bus.Percent==0||MasterMuted||MasterPercent==0)return;
             if(bus==uiVolume)SelectCard();
-            else if(bus==combatVolume&&!muted)
+            else if((bus==combatVolume||bus==previewVolume)&&!muted)
             {
-                if(!combatPreview)combatPreview=Source(24);
-                combatPreview.clip=effects[(int)Fx.Rifle];
-                bus.Apply(combatPreview,.25f);
-                combatPreview.Play();
+                // Each sample belongs to just one bus, even after switching sliders.
+                ref var sample=ref (bus==previewVolume?ref videoSample:ref combatPreview);
+                if(!sample)sample=Source(24);
+                sample.clip=effects[(int)Fx.Rifle];
+                bus.Apply(sample,.25f);
+                sample.Play();
             }
             else if(bus==radioVolume&&!radioMuted)
             {
@@ -93,6 +96,7 @@ namespace Coast
         internal void StopPreview()
         {
             if(combatPreview)combatPreview.Stop();
+            if(videoSample)videoSample.Stop();
             if(radioPreview)radioPreview.Stop();
         }
 
@@ -109,7 +113,7 @@ namespace Coast
 
         public StageAudio(GameObject host)
         {
-            volumeBuses=new[]{combatVolume,musicVolume,radioVolume,uiVolume};
+            volumeBuses=new[]{combatVolume,musicVolume,radioVolume,uiVolume,previewVolume};
             root = new GameObject("Stage audio");
             root.transform.SetParent(host.transform, false);
             radio=Source(8);
@@ -126,6 +130,7 @@ namespace Coast
             {
                 muted=value;
                 if(!value)return;
+                SetModePreviewPlaying(false);
                 foreach(var voice in voices)voice.Stop();
                 Array.Clear(next,0,next.Length);
                 StopCombat();

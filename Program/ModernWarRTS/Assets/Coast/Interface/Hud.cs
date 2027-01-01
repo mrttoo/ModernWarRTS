@@ -9,7 +9,7 @@ namespace Coast
     // A compact retained uGUI layer. Nodes stay allocated and are updated in drawing order.
     sealed partial class Hud : IDisposable
     {
-        public enum Skin { Panel, Card, Active, Gold, Dark, Red, Bar, Rank, Shade, Life, Danger, Cobalt, Ivory, Tag, Price, Spotlight, Flat, Coin, Arrow, Shield, Pause, Aim, Chevron, Skull, Advance, Spark, Shadow, Tab, Crest, Prism, Glint, Lock, Stripes, Medal, Wings, Rays, Banner, Disc, Halo, Check, Fade, Finger, RightMouse, LeftMouse }
+        public enum Skin { Panel, Card, Active, Gold, Dark, Red, Bar, Rank, Shade, Life, Danger, Cobalt, Ivory, Tag, Price, Spotlight, Flat, Coin, Arrow, Shield, Pause, Play, Previous, Aim, Chevron, Skull, Advance, Spark, Shadow, Tab, Crest, Prism, Glint, Lock, Stripes, Medal, Wings, Rays, Banner, Disc, Halo, Check, Fade, Finger, RightMouse, LeftMouse, Book }
         public static readonly Color White=Hex(0xFCFAFF), Aqua=Hex(0x5CFBFF), Amber=Hex(0xFFDF37),
             Navy=Hex(0x102341), Grey=Hex(0xBDD2EA), Salmon=Hex(0xFF8379);
         public static Color Hex(int value,float alpha=1) => new Color32((byte)(value>>16),(byte)(value>>8),(byte)value,(byte)(alpha*255));
@@ -33,6 +33,9 @@ namespace Coast
             public UnityEngine.UI.RawImage photo;
             public ArmyBars bars;
             public UnityEngine.UI.Text text;
+            public string measuredLine;
+            public int measuredSize;
+            public float measuredWidth;
             public Outline weight;
             public int type;
             public Node(Transform parent, int type, Font font)
@@ -142,10 +145,10 @@ namespace Coast
             i.uvRect=uv??new Rect(0,0,1,1);
             i.color=new Color(1,1,1,alpha);
         }
-        public void Label(Rect r,string line,int size=26,Color? color=null,TextAnchor align=TextAnchor.MiddleCenter,bool wrap=false,bool logo=false)
+        public void Label(Rect r,string line,int size=26,Color? color=null,TextAnchor align=TextAnchor.MiddleCenter,bool wrap=false,bool logo=false,bool localizedText=false)
         {
             if(string.IsNullOrEmpty(line))return;
-            line=BunkoonSteam.Control(line);
+            if(!localizedText)line=BunkoonSteam.Control(line);
             var node=Use(r,1);
             var t=node.text;
             var ink=color??White;
@@ -162,8 +165,26 @@ namespace Coast
             t.fontSize=size;
             bool localized=GameText.Index!=0;
             t.resizeTextMinSize=Math.Min(localized?10:13,size);
-            t.resizeTextMaxSize=size;
-            t.text=wrap||localized&&r.height>=size*2.2f?line:line.Replace(' ','\u00a0');
+            bool multiline=wrap||localized&&r.height>=size*2.2f;
+            int max=size;
+            // Unity can break a translated button in the middle of a word even with
+            // nonbreaking spaces. Measure at the design size and fit it to one row.
+            if(localizedText&&localized&&!multiline&&line.IndexOf('\n')<0)
+            {
+                if(node.measuredLine!=line||node.measuredSize!=size)
+                {
+                    var settings=t.GetGenerationSettings(Vector2.zero);
+                    settings.resizeTextForBestFit=false;
+                    settings.fontSize=size;
+                    node.measuredWidth=t.cachedTextGeneratorForLayout.GetPreferredWidth(line,settings)/t.pixelsPerUnit;
+                    node.measuredLine=line;
+                    node.measuredSize=size;
+                }
+                if(node.measuredWidth>r.width-4)
+                    max=Mathf.Clamp(Mathf.FloorToInt(size*(r.width-4)/node.measuredWidth),t.resizeTextMinSize,size);
+            }
+            t.resizeTextMaxSize=max;
+            t.text=multiline?line:line.Replace(' ','\u00a0');
             t.color=ink;
         }
         public void Hit(Rect r, Action onClick)=>hits.Add((r,onClick));
@@ -173,15 +194,21 @@ namespace Coast
             return null;
         }
         public void Block() { hits.Clear(); Hit(R(0,0,W,H),()=>{}); }
-        public void Button(Rect r,string line,Action onClick,Skin skin=Skin.Card,int size=24,Color? ink=null)
+        // Custom button contents follow the raised/pressed face. Hit testing stays on the original rect.
+        public Rect ButtonFace(Rect r,Action onClick,Skin skin)
         {
             bool hover=r.Contains(pointer);
             var hit=r;
             if(hover&&onClick!=null)r.y+=down?3:-2;
             Panel(r,skin,hover&&onClick!=null&&down?Hex(0xDCEAFF):Color.white);
             if(hover && onClick!=null && skin!=Skin.Gold)Fill(new Rect(r.x+10,r.yMax-5,r.width-20,2),Aqua);
-            Label(R(r.x+6,r.y-1,r.width-12,r.height),line,size,ink??(skin==Skin.Gold||skin==Skin.Ivory?Navy:White));
             if(onClick!=null)Hit(hit,onClick);
+            return r;
+        }
+        public void Button(Rect r,string line,Action onClick,Skin skin=Skin.Card,int size=24,Color? ink=null)
+        {
+            r=ButtonFace(r,onClick,skin);
+            Label(R(r.x+6,r.y-1,r.width-12,r.height),line,size,ink??(skin==Skin.Gold||skin==Skin.Ivory?Navy:White));
         }
         public ArmyBars BeginArmyBars()
         {
@@ -282,6 +309,11 @@ namespace Coast
                     if(d>-.14f)return Color.white;
                     return Color.Lerp(Hex(0x00BECF),Hex(0x2CFFFF),.5f+q*.38f-p*.23f);
                 case Skin.Pause:c.a=h<.67f&&m>.14f&&m<.54f?1:0;break;
+                case Skin.Play:
+                case Skin.Previous:
+                    float tip=skin==Skin.Play?p:-p;
+                    c.a=Mathf.Clamp01(Mathf.Min(tip+.78f,.93f-tip-h*1.85f)*32f+.5f);
+                    break;
                 case Skin.Advance:c.a=m<.95f&&h<.79f-((p+.95f)%.95f)*.82f?1:0;break;
                 case Skin.Arrow:
                     float local=p+.75f+h*.38f;
